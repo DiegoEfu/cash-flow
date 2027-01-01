@@ -2060,3 +2060,144 @@ msgstr "Saldo nativo al cierre:"
 
 msgid "Calculated from transactions & historical month-end exchange rates"
 msgstr "Calculado con transacciones y tasas históricas al cierre de cada mes"
+
+msgid "%(c)s mo over goal"
+msgstr "%(c)s mes(es) sobre meta"
+
+msgid "12-month history of assigned & spent balances per tag (%(cnt)s snapshots across %(nm)s months)"
+msgstr "Historial de 12 meses de saldos asignados y gastados por etiqueta (%(cnt)s registros en %(nm)s meses)"
+
+msgid "Assigned & Spent"
+msgstr "Asignado y Gastado"
+
+msgid "Assigned (%(code)s)"
+msgstr "Asignado (%(code)s)"
+
+msgid "Assigned Balance History Matrix (%(y)s)"
+msgstr "Matriz Histórica de Saldo Asignado (%(y)s)"
+
+msgid "Assigned Matrix"
+msgstr "Matriz Asignado"
+
+msgid "Assigned Only"
+msgstr "Solo Asignado"
+
+msgid "Avg."
+msgstr "Prom."
+
+msgid "Avg. / Mo"
+msgstr "Prom. / Mes"
+
+msgid "Exceeded monthly goal"
+msgstr "Superó la meta mensual"
+
+msgid "Goal Coverage"
+msgstr "Cobertura de Meta"
+
+msgid "Latest Assigned"
+msgstr "Último Asignado"
+
+msgid "Live Tx"
+msgstr "Tx en Vivo"
+
+msgid "Live external transactions (no TagHistory snapshot)"
+msgstr "Transacciones externas en vivo (sin registro en TagHistory)"
+
+msgid "Max"
+msgstr "Máx"
+
+msgid "Min"
+msgstr "Mín"
+
+msgid "MoM Assigned Δ"
+msgstr "Var. Asignado Δ"
+
+msgid "Monthly Total Assigned vs. Spent"
+msgstr "Total Mensual Asignado vs. Gastado"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Over Goal"
+msgstr "Sobre Meta"
+
+msgid "Peak Assigned"
+msgstr "Pico Asignado"
+
+msgid "Please configure a main currency before viewing tag history."
+msgstr "Por favor configura una moneda principal antes de ver el historial de etiquetas."
+
+msgid "Remaining"
+msgstr "Restante"
+
+msgid "Search tag..."
+msgstr "Buscar etiqueta..."
+
+msgid "Show Metrics"
+msgstr "Mostrar Métricas"
+
+msgid "Snapshots from TagHistory · Dashes (-) indicate months with no recorded snapshot."
+msgstr "Registros de TagHistory · Los guiones (-) indican meses sin snapshot registrado."
+
+msgid "Source"
+msgstr "Origen"
+
+msgid "Spent (%(code)s)"
+msgstr "Gastado (%(code)s)"
+
+msgid "Spent Amount History Matrix (%(y)s)"
+msgstr "Matriz Histórica de Montos Gastados (%(y)s)"
+
+msgid "Spent Matrix"
+msgstr "Matriz Gastado"
+
+msgid "Spent Only"
+msgstr "Solo Gastado"
+
+msgid "Tag Evolution Across the Year"
+msgstr "Evolución de la Etiqueta en el Año"
+
+msgid "Tag Yearly History Report (%(y)s)"
+msgstr "Reporte Histórico Anual por Etiqueta (%(y)s)"
+
+msgid "Tag Yearly History — Assigned (%(y)s, %(mc)s)"
+msgstr "Historial Anual de Etiquetas — Asignado (%(y)s, %(mc)s)"
+
+msgid "Tag Yearly History — Spent (%(y)s, %(mc)s)"
+msgstr "Historial Anual de Etiquetas — Gastado (%(y)s, %(mc)s)"
+
+msgid "Tags Tracked"
+msgstr "Etiquetas Seguimiento"
+
+msgid "Top Tags Evolution"
+msgstr "Evolución de Etiquetas Principales"
+
+msgid "Total Spent"
+msgstr "Total Gastado"
+
+msgid "Total Spent (Year)"
+msgstr "Total Gastado (Año)"
+
+msgid "Uses TagHistory.spent when available, otherwise live external expenses."
+msgstr "Usa TagHistory.spent cuando está disponible; en caso contrario, gastos externos en vivo."
+
+msgid "Uses TagHistory.spent when recorded; asterisk (*) indicates live external expenses for months missing a snapshot."
+msgstr "Usa TagHistory.spent cuando existe; el asterisco (*) indica gastos externos en vivo para meses sin registro."
+
+msgid "View transactions in Cash Flow Report"
+msgstr "Ver transacciones en Reporte de Flujo"
+
+msgid "Yearly History"
+msgstr "Historial Anual"
+
+msgid "Yearly History Detail by Tag"
+msgstr "Detalle Histórico Anual por Etiqueta"
+
+msgid "Yearly Tag History"
+msgstr "Historial Anual de Etiquetas"
+
+msgid "snapshots"
+msgstr "registros"
+
+msgid "Δ Year"
+msgstr "Δ Año"

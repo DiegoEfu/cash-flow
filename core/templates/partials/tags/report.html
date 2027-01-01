@@ -25,6 +25,9 @@
         <a href="{% url 'account_cash_flow_report' %}" class="btn btn-ghost btn-sm rounded-xl text-info hover:bg-info/10 border border-info/30">
           {% trans "Account Indicators" %}
         </a>
+        <a href="{% url 'tag_yearly_history_report' %}?year={{year}}{% if selected_tag_id %}&tag={{selected_tag_id}}{% endif %}" class="btn btn-ghost btn-sm rounded-xl text-success hover:bg-success/10 border border-success/30">
+          {% trans "Yearly History" %}
+        </a>
       </div>
       <h1 class="text-3xl font-extrabold text-white tracking-wide">
         {% trans "Tag Cash Flow Report" %}

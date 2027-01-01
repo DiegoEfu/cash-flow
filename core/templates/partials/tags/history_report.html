@@ -1,0 +1,528 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.2.1/dist/chart.umd.min.js"></script>
+<style>
+  @media print {
+    nav, footer, .no-print { display: none !important; }
+    body, .glass-card { background: #fff !important; color: #000 !important; box-shadow: none !important; }
+    .collapse-content { display: block !important; max-height: none !important; visibility: visible !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6 py-4">
+  <!-- Header Toolbar -->
+  <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
+    <div class="space-y-1 text-center lg:text-left">
+      <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-1 no-print">
+        <a href="{% url 'tag_list' %}" class="btn btn-ghost btn-sm rounded-xl gap-2 text-gray-400 hover:text-white border border-white/10">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+          {% trans "Tags" %}
+        </a>
+        <a href="{% url 'tag_cash_flow_report' %}?mode=year&year={{year}}{% if selected_tag_id %}&tag={{selected_tag_id}}{% endif %}" class="btn btn-ghost btn-sm rounded-xl text-info hover:bg-info/10 border border-info/30">
+          {% trans "Cash Flow Report" %}
+        </a>
+      </div>
+      <h1 class="text-3xl font-extrabold text-white tracking-wide">
+        {% blocktrans with y=year %}Tag Yearly History Report ({{y}}){% endblocktrans %}
+      </h1>
+      <p class="text-xs text-gray-400">
+        {% blocktrans with cnt=recorded_snapshots nm=months_with_snapshots %}12-month history of assigned & spent balances per tag ({{cnt}} snapshots across {{nm}} months){% endblocktrans %}
+        · {% trans "Base currency" %}: <span class="text-primary font-mono font-semibold">{{main_currency.code}}</span>
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 justify-center no-print">
+      <a href="?year={{year}}&tag={{selected_tag_id}}&metric={{metric}}&format=xlsx"
+         class="btn btn-sm btn-outline border-success/40 text-success hover:bg-success/20 rounded-xl gap-1.5 font-semibold">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+        XLSX
+      </a>
+      <a href="?year={{year}}&tag={{selected_tag_id}}&metric={{metric}}&format=csv"
+         class="btn btn-sm btn-ghost border border-white/10 rounded-xl gap-1.5 text-gray-300 hover:text-white font-semibold">
+        CSV
+      </a>
+      <button type="button" onclick="window.print()" class="btn btn-sm btn-ghost border border-white/10 rounded-xl gap-1.5 text-gray-300 hover:text-white">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+        {% trans "Print / PDF" %}
+      </button>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <form method="get" action="{% url 'tag_yearly_history_report' %}" class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl no-print">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+      <div>
+        <label for="year" class="label text-[10px] uppercase font-semibold text-gray-400 py-1">{% trans "Year" %}</label>
+        <select name="year" id="year" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white font-mono">
+          {% for y in available_years %}
+          <option value="{{y}}" {% if y == year %}selected{% endif %}>{{y}}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="tag" class="label text-[10px] uppercase font-semibold text-gray-400 py-1">{% trans "Tag" %}</label>
+        <select name="tag" id="tag" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+          <option value="">{% blocktrans with count=all_tags|length %}All tags ({{count}}){% endblocktrans %}</option>
+          {% for t in all_tags %}
+          <option value="{{t.pk}}" {% if t.pk|stringformat:"s" == selected_tag_id %}selected{% endif %}>{{t.name}}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="metric" class="label text-[10px] uppercase font-semibold text-gray-400 py-1">{% trans "Show Metrics" %}</label>
+        <select name="metric" id="metric" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+          <option value="both" {% if metric == 'both' %}selected{% endif %}>{% trans "Assigned & Spent" %}</option>
+          <option value="assigned" {% if metric == 'assigned' %}selected{% endif %}>{% trans "Assigned Only" %}</option>
+          <option value="spent" {% if metric == 'spent' %}selected{% endif %}>{% trans "Spent Only" %}</option>
+        </select>
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn-sm btn-primary rounded-xl w-full font-semibold shadow-md">
+          {% trans "Generate Report" %}
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- KPI Summary Bar -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Tags Tracked" %}</span>
+      <p class="text-xl font-extrabold text-white font-mono mt-1">{{tag_rows|length}} <span class="text-xs text-gray-400 font-normal">({{months_with_snapshots}}/12 {% trans "mo" %})</span></p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Peak Assigned" %}</span>
+      <p class="text-xl font-extrabold text-success font-mono mt-1">
+        {% if peak_assigned_val is not None %}{{main_currency.code}} {{peak_assigned_val|floatformat:2}}{% else %}-{% endif %}
+      </p>
+      <span class="text-[10px] text-gray-400">{{peak_assigned_month_name}}</span>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Latest Assigned" %}</span>
+      <p class="text-xl font-extrabold text-info font-mono mt-1">
+        {% if latest_total_assigned is not None %}{{main_currency.code}} {{latest_total_assigned|floatformat:2}}{% else %}-{% endif %}
+      </p>
+      <span class="text-[10px] text-gray-400">{{latest_total_assigned_month_name}}</span>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Total Spent (Year)" %}</span>
+      <p class="text-xl font-extrabold text-error font-mono mt-1">{{main_currency.code}} {{total_spent_all|floatformat:2}}</p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10 col-span-2 lg:col-span-1">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Goal Coverage" %}</span>
+      <p class="text-xl font-extrabold text-warning font-mono mt-1">
+        {% if goal_coverage_pct is not None %}{{goal_coverage_pct}}%{% else %}{% trans "N/A" %}{% endif %}
+      </p>
+      <span class="text-[10px] text-gray-400 font-mono">{% trans "Goal" %}: {{main_currency.code}} {{total_goal_monthly|floatformat:2}}/{% trans "mo" %}</span>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">{% trans "Monthly Total Assigned vs. Spent" %}</h2>
+        <span class="text-[10px] text-gray-400 font-mono">{{main_currency.code}}</span>
+      </div>
+      <div class="h-72 relative">
+        <canvas id="totalsChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl">
+      <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">
+          {% if selected_tag_id %}{% trans "Tag Evolution Across the Year" %}{% else %}{% trans "Top Tags Evolution" %}{% endif %}
+        </h2>
+        <div class="tabs tabs-boxed bg-base-200/60 p-0.5 rounded-xl border border-white/5 no-print">
+          <button type="button" id="btn-evo-assigned" onclick="switchEvolutionSeries('assigned')" class="tab tab-xs tab-active rounded-lg font-semibold">{% trans "Assigned" %}</button>
+          <button type="button" id="btn-evo-spent" onclick="switchEvolutionSeries('spent')" class="tab tab-xs rounded-lg font-semibold">{% trans "Spent" %}</button>
+        </div>
+      </div>
+      <div class="h-72 relative">
+        <canvas id="evolutionChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assigned History 12-Month Matrix -->
+  {% if metric != 'spent' %}
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">{% blocktrans with y=year %}Assigned Balance History Matrix ({{y}}){% endblocktrans %}</h2>
+        <p class="text-[11px] text-gray-400">{% trans "Snapshots from TagHistory · Dashes (-) indicate months with no recorded snapshot." %}</p>
+      </div>
+      <span class="text-[10px] text-gray-400 font-mono">{{main_currency.code}}</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table table-xs w-full text-right font-mono">
+        <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans sticky top-0 bg-base-200/90">
+          <tr>
+            <th class="text-left">{% trans "Tag" %}</th>
+            {% for _, _, m_short in months %}<th>{{m_short}}</th>{% endfor %}
+            <th class="text-info">{% trans "Avg." %}</th>
+            <th class="text-white">{% trans "Latest" %}</th>
+            <th>{% trans "Δ Year" %}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-[11px]">
+          {% for row in tag_rows %}
+          <tr class="hover:bg-base-100/30 {% if not row.has_any_data %}opacity-45{% endif %}">
+            <td class="text-left font-bold text-white font-sans whitespace-nowrap">{{row.tag.name}}</td>
+            {% for md in row.months %}
+            <td class="{% if md.assigned is None %}text-gray-600{% elif md.assigned > 0 %}text-success{% else %}text-gray-400{% endif %}">
+              {% if md.assigned is not None %}{{md.assigned|floatformat:2}}{% else %}-{% endif %}
+            </td>
+            {% endfor %}
+            <td class="text-info font-semibold">{% if row.avg_assigned is not None %}{{row.avg_assigned|floatformat:2}}{% else %}-{% endif %}</td>
+            <td class="text-white font-bold">{% if row.latest_assigned is not None %}{{row.latest_assigned|floatformat:2}}{% else %}-{% endif %}</td>
+            <td class="font-bold {% if row.delta_year is not None and row.delta_year > 0 %}text-success{% elif row.delta_year is not None and row.delta_year < 0 %}text-error{% else %}text-gray-500{% endif %}">
+              {% if row.delta_year is not None %}{% if row.delta_year > 0 %}+{% endif %}{{row.delta_year|floatformat:2}}{% else %}-{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="16" class="text-center py-6 text-gray-400 font-sans">{% trans "No tags found." %}</td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="border-t border-white/15 font-bold text-white text-[11px]">
+          <tr>
+            <td class="text-left font-sans">{% trans "TOTAL" %}</td>
+            {% for ms in months_summary %}
+            <td class="text-success">{% if ms.assigned is not None %}{{ms.assigned|floatformat:2}}{% else %}-{% endif %}</td>
+            {% endfor %}
+            <td colspan="3"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Spent History 12-Month Matrix -->
+  {% if metric != 'assigned' %}
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">{% blocktrans with y=year %}Spent Amount History Matrix ({{y}}){% endblocktrans %}</h2>
+        <p class="text-[11px] text-gray-400">{% trans "Uses TagHistory.spent when recorded; asterisk (*) indicates live external expenses for months missing a snapshot." %}</p>
+      </div>
+      <span class="text-[10px] text-gray-400 font-mono">{{main_currency.code}}</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table table-xs w-full text-right font-mono">
+        <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans sticky top-0 bg-base-200/90">
+          <tr>
+            <th class="text-left">{% trans "Tag" %}</th>
+            {% for _, _, m_short in months %}<th>{{m_short}}</th>{% endfor %}
+            <th class="text-error">{% trans "Total" %}</th>
+            <th class="text-warning">{% trans "Avg. / Mo" %}</th>
+            <th class="text-gray-300">{% trans "Goal" %}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-[11px]">
+          {% for row in tag_rows %}
+          <tr class="hover:bg-base-100/30 {% if not row.has_any_data %}opacity-45{% endif %}">
+            <td class="text-left font-bold text-white font-sans whitespace-nowrap">{{row.tag.name}}</td>
+            {% for md in row.months %}
+            <td class="{% if md.spent is None %}text-gray-600{% elif md.over_goal %}text-error font-bold{% elif md.spent > 0 %}text-warning{% else %}text-gray-400{% endif %}"
+                {% if md.spent_source == 'live' %}title="{% trans 'Live external transactions (no TagHistory snapshot)' %}"{% elif md.over_goal %}title="{% trans 'Exceeded monthly goal' %}"{% endif %}>
+              {% if md.spent is not None %}{{md.spent|floatformat:2}}{% if md.spent_source == 'live' %}*{% endif %}{% else %}-{% endif %}
+            </td>
+            {% endfor %}
+            <td class="text-error font-bold">{{row.total_spent|floatformat:2}}</td>
+            <td class="text-warning">{{row.avg_spent|floatformat:2}}</td>
+            <td class="text-gray-300">{% if row.goal > 0 %}{{row.goal|floatformat:2}}{% else %}-{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="16" class="text-center py-6 text-gray-400 font-sans">{% trans "No tags found." %}</td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="border-t border-white/15 font-bold text-white text-[11px]">
+          <tr>
+            <td class="text-left font-sans">{% trans "TOTAL" %}</td>
+            {% for ms in months_summary %}
+            <td class="text-error">{% if ms.spent is not None %}{{ms.spent|floatformat:2}}{% else %}-{% endif %}</td>
+            {% endfor %}
+            <td class="text-error">{{total_spent_all|floatformat:2}}</td>
+            <td></td>
+            <td class="text-gray-300">{{total_goal_monthly|floatformat:2}}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Per-Tag Expandable Yearly Detail Cards -->
+  <div class="space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <h2 class="text-lg font-extrabold text-white tracking-wide">{% trans "Yearly History Detail by Tag" %}</h2>
+      <div class="flex flex-wrap items-center gap-2 no-print">
+        <input type="text" id="tag-hist-search" oninput="filterHistoryCards()" placeholder="{% trans 'Search tag...' %}" class="input input-bordered input-xs rounded-xl bg-base-100/50 text-white w-56">
+        <button type="button" onclick="toggleAllHistory(true)" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">{% trans "Expand all" %}</button>
+        <button type="button" onclick="toggleAllHistory(false)" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">{% trans "Collapse all" %}</button>
+      </div>
+    </div>
+
+    {% for row in tag_rows %}
+    <div class="collapse collapse-arrow glass-card rounded-2xl border border-white/10 tag-hist-card" data-tag-name="{{row.tag.name|lower}}">
+      <input type="checkbox" class="tag-hist-toggle" {% if selected_tag_id or forloop.counter <= 3 and row.has_any_data %}checked{% endif %}>
+      <div class="collapse-title pr-10">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-sm font-extrabold text-white">{{row.tag.name}}</span>
+            <span class="badge badge-xs badge-ghost font-mono">{{row.snapshots}}/12 {% trans "snapshots" %}</span>
+            {% if row.goal > 0 %}
+            <span class="text-[10px] text-gray-400 font-mono">{% trans "Goal" %}: {{main_currency.code}} {{row.goal|floatformat:2}}</span>
+            {% endif %}
+            {% if row.months_over_goal > 0 %}
+            <span class="badge badge-xs badge-error">{% blocktrans with c=row.months_over_goal %}{{c}} mo over goal{% endblocktrans %}</span>
+            {% endif %}
+          </div>
+
+          <div class="flex items-center gap-4 text-xs font-mono">
+            <span class="text-success">{% trans "Latest" %}: {% if row.latest_assigned is not None %}{{row.latest_assigned|floatformat:2}}{% else %}-{% endif %}</span>
+            <span class="text-error">{% trans "Spent" %}: {{row.total_spent|floatformat:2}}</span>
+            {% if row.delta_year is not None %}
+            <span class="font-bold {% if row.delta_year >= 0 %}text-info{% else %}text-warning{% endif %}">
+              {% trans "Δ Year" %}: {% if row.delta_year > 0 %}+{% endif %}{{row.delta_year|floatformat:2}}
+            </span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="collapse-content space-y-3 pt-1">
+        <div class="flex justify-end no-print">
+          <a href="{% url 'tag_cash_flow_report' %}?mode=year&year={{year}}&tag={{row.tag.pk}}" class="btn btn-xs btn-outline border-info/30 text-info hover:bg-info/10 rounded-xl">
+            {% trans "View transactions in Cash Flow Report" %}
+          </a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table table-xs w-full text-center font-mono">
+            <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
+              <tr>
+                <th class="text-left">{% trans "Month" %}</th>
+                <th class="text-right">{% trans "Assigned" %} ({{main_currency.code}})</th>
+                <th class="text-right">{% trans "MoM Assigned Δ" %}</th>
+                <th class="text-right">{% trans "Spent" %} ({{main_currency.code}})</th>
+                <th class="text-right">{% trans "Remaining" %}</th>
+                <th>{% trans "Source" %}</th>
+                <th>{% trans "Status" %}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5 text-[11px]">
+              {% for md in row.months %}
+              <tr class="hover:bg-base-100/20 {% if not md.has_snapshot and md.spent is None %}opacity-40{% endif %}">
+                <td class="text-left text-white font-sans font-semibold">{{md.name}}</td>
+                <td class="text-right text-success font-bold">{% if md.assigned is not None %}{{md.assigned|floatformat:2}}{% else %}-{% endif %}</td>
+                <td class="text-right {% if md.delta_assigned is not None and md.delta_assigned > 0 %}text-success{% elif md.delta_assigned is not None and md.delta_assigned < 0 %}text-error{% else %}text-gray-500{% endif %}">
+                  {% if md.delta_assigned is not None %}{% if md.delta_assigned > 0 %}+{% endif %}{{md.delta_assigned|floatformat:2}}{% else %}-{% endif %}
+                </td>
+                <td class="text-right {% if md.over_goal %}text-error font-bold{% elif md.spent %}text-warning{% else %}text-gray-400{% endif %}">
+                  {% if md.spent is not None %}{{md.spent|floatformat:2}}{% else %}-{% endif %}
+                </td>
+                <td class="text-right {% if md.remaining is not None and md.remaining < 0 %}text-error{% else %}text-gray-300{% endif %}">
+                  {% if md.remaining is not None %}{{md.remaining|floatformat:2}}{% else %}-{% endif %}
+                </td>
+                <td class="font-sans">
+                  {% if md.spent_source == 'history' %}
+                  <span class="badge badge-xs badge-success badge-outline">{% trans "History" %}</span>
+                  {% elif md.spent_source == 'live' %}
+                  <span class="badge badge-xs badge-info badge-outline">{% trans "Live Tx" %}</span>
+                  {% else %}-{% endif %}
+                </td>
+                <td class="font-sans">
+                  {% if md.over_goal %}
+                  <span class="badge badge-xs badge-error">{% trans "Over Goal" %}</span>
+                  {% elif md.has_snapshot %}
+                  <span class="badge badge-xs badge-ghost">{% trans "OK" %}</span>
+                  {% else %}-{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="card glass-card rounded-2xl p-6 text-center text-sm text-gray-400">
+      {% trans "You don't have any declared tags yet." %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{{ chart_data|json_script:"tag-yearly-history-data" }}
+
+<script>
+  {% trans 'Total Assigned' as i18n_th_tot_a %}
+  {% trans 'Total Spent' as i18n_th_tot_s %}
+  {% trans 'Monthly Goal' as i18n_th_goal %}
+  const I18N_TH = {
+    totalAssigned: "{{ i18n_th_tot_a|escapejs }}",
+    totalSpent: "{{ i18n_th_tot_s|escapejs }}",
+    monthlyGoal: "{{ i18n_th_goal|escapejs }}"
+  };
+
+  let evoChart = null;
+  let histData = null;
+  const palette = ['#22c55e', '#38bdf8', '#c084fc', '#f59e0b', '#ef4444', '#14b8a6', '#ec4899'];
+
+  function toggleAllHistory(expand) {
+    document.querySelectorAll('.tag-hist-toggle').forEach(cb => {
+      cb.checked = expand;
+    });
+  }
+
+  function filterHistoryCards() {
+    const q = (document.getElementById('tag-hist-search').value || '').toLowerCase().trim();
+    document.querySelectorAll('.tag-hist-card').forEach(card => {
+      if (!q) {
+        card.classList.remove('hidden');
+        return;
+      }
+      const name = card.dataset.tagName || '';
+      card.classList.toggle('hidden', !name.includes(q));
+    });
+  }
+
+  function switchEvolutionSeries(mode) {
+    if (!histData) return;
+    const btnA = document.getElementById('btn-evo-assigned');
+    const btnS = document.getElementById('btn-evo-spent');
+    if (mode === 'assigned') {
+      btnA.classList.add('tab-active');
+      btnS.classList.remove('tab-active');
+    } else {
+      btnS.classList.add('tab-active');
+      btnA.classList.remove('tab-active');
+    }
+
+    const canvas = document.getElementById('evolutionChart');
+    if (!canvas) return;
+    if (evoChart) evoChart.destroy();
+
+    const series = mode === 'assigned' ? histData.series_assigned : histData.series_spent;
+    const datasets = series.map((s, i) => ({
+      label: s.name,
+      data: s.data,
+      borderColor: palette[i % palette.length],
+      backgroundColor: palette[i % palette.length] + '22',
+      borderWidth: 2,
+      pointRadius: 3,
+      pointHoverRadius: 5,
+      tension: 0.25,
+      spanGaps: true,
+      fill: histData.single_tag,
+    }));
+
+    if (mode === 'spent' && histData.single_tag && histData.single_goal) {
+      datasets.push({
+        label: I18N_TH.monthlyGoal,
+        data: histData.month_labels.map(() => histData.single_goal),
+        borderColor: '#f59e0b',
+        borderDash: [6, 5],
+        borderWidth: 1.5,
+        pointRadius: 0,
+      });
+    }
+
+    evoChart = new Chart(canvas, {
+      type: 'line',
+      data: { labels: histData.month_labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 12 } } },
+        scales: {
+          x: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+          y: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+        }
+      }
+    });
+  }
+
+  (function init() {
+    const el = document.getElementById('tag-yearly-history-data');
+    if (!el) return;
+    histData = JSON.parse(el.textContent);
+
+    const tCanvas = document.getElementById('totalsChart');
+    if (tCanvas) {
+      const ds = [
+        {
+          type: 'line',
+          label: I18N_TH.totalAssigned,
+          data: histData.total_assigned,
+          borderColor: '#22c55e',
+          backgroundColor: 'rgba(34,197,94,0.14)',
+          borderWidth: 2.5,
+          pointRadius: 3.5,
+          tension: 0.25,
+          spanGaps: true,
+          fill: true,
+          yAxisID: histData.single_tag ? 'y' : 'yAssigned',
+        },
+        {
+          type: 'bar',
+          label: I18N_TH.totalSpent,
+          data: histData.total_spent,
+          backgroundColor: 'rgba(239,68,68,0.72)',
+          borderRadius: 6,
+          yAxisID: 'y',
+        }
+      ];
+      if (histData.single_tag && histData.single_goal) {
+        ds.push({
+          type: 'line',
+          label: I18N_TH.monthlyGoal,
+          data: histData.month_labels.map(() => histData.single_goal),
+          borderColor: '#f59e0b',
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          yAxisID: 'y',
+        });
+      }
+
+      const scales = {
+        x: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+        y: { position: 'left', ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+      };
+      if (!histData.single_tag) {
+        scales.yAssigned = {
+          position: 'right',
+          ticks: { color: '#22c55e' },
+          grid: { drawOnChartArea: false },
+          title: { display: true, text: `${I18N_TH.totalAssigned} (${histData.currency})`, color: '#22c55e', font: { size: 10 } }
+        };
+      }
+
+      new Chart(tCanvas, {
+        data: { labels: histData.month_labels, datasets: ds },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales,
+        }
+      });
+    }
+
+    const defaultEvo = '{{ metric }}' === 'spent' ? 'spent' : 'assigned';
+    switchEvolutionSeries(defaultEvo);
+  })();
+</script>
+{% endblock %}

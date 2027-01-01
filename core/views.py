@@ -4061,6 +4061,396 @@ class TagCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View):
         return render(request, self.template_name, context)
 
 
+class TagYearlyHistoryReportView(LoginRequiredMixin, _CashFlowReportHelpers, View):
+    """
+    Full-year historical report for each tag based on TagHistory (monthly assigned & spent snapshots),
+    enriched with live external expense transaction totals when a month lacks a TagHistory snapshot.
+    Supports interactive Chart.js visuals, 12-month matrices, CSV export, and multi-sheet XLSX export.
+    """
+    template_name = 'partials/tags/history_report.html'
+    MONTH_NAMES = [
+        (1, _l('January'), _l('Jan')), (2, _l('February'), _l('Feb')), (3, _l('March'), _l('Mar')),
+        (4, _l('April'), _l('Apr')), (5, _l('May'), _l('May')), (6, _l('June'), _l('Jun')),
+        (7, _l('July'), _l('Jul')), (8, _l('August'), _l('Aug')), (9, _l('September'), _l('Sep')),
+        (10, _l('October'), _l('Oct')), (11, _l('November'), _l('Nov')), (12, _l('December'), _l('Dec')),
+    ]
+
+    def get(self, request, *args, **kwargs):
+        import csv
+        from reports.xlsx_writer import SimpleXlsxBuilder
+
+        today = datetime.date.today()
+        main_currency_obj = getattr(request.user, 'main_currency', None)
+        if not main_currency_obj:
+            messages.warning(request, _("Please configure a main currency before viewing tag history."))
+            return redirect('tag_list')
+
+        main_currency = main_currency_obj.currency
+        main_currency_pk = main_currency.pk
+
+        try:
+            year = int(request.GET.get('year') or today.year)
+        except ValueError:
+            year = today.year
+
+        selected_tag_id = (request.GET.get('tag') or '').strip()
+        metric = request.GET.get('metric', 'both')
+        if metric not in ('both', 'assigned', 'spent'):
+            metric = 'both'
+
+        all_user_tags = list(Tag.objects.filter(user=request.user).order_by('name'))
+        tags_by_id = {str(t.pk): t for t in all_user_tags}
+        if selected_tag_id and selected_tag_id not in tags_by_id:
+            selected_tag_id = ''
+
+        tags_to_report = [tags_by_id[selected_tag_id]] if selected_tag_id else all_user_tags
+
+        # Available years from TagHistory and Transactions
+        th_years = set(TagHistory.objects.filter(tag__user=request.user).values_list('year', flat=True).distinct())
+        tx_years = {
+            d.year for d in Transaction.objects.filter(
+                Q(from_account__owner=request.user) | Q(user=request.user),
+                tag__isnull=False,
+            ).dates('date', 'year')
+        }
+        available_years = sorted(th_years | tx_years | {today.year, year}, reverse=True)
+
+        # Fetch all TagHistory rows for the selected year and tags
+        th_qs = TagHistory.objects.filter(tag__in=tags_to_report, year=year).select_related('tag')
+        th_map = {}  # (tag_id, month) -> TagHistory
+        for th in th_qs:
+            th_map[(th.tag_id, th.month)] = th
+
+        # Compute live external non-hold spending per (tag, month) as fallback/enrichment
+        live_txs = list(
+            Transaction.objects.select_related('from_account', 'from_account__currency', 'exchange_rate')
+            .filter(
+                Q(from_account__owner=request.user) | Q(user=request.user),
+                tag__in=tags_to_report,
+                date__year=year,
+                transaction_type='-',
+                hold=False,
+                internal=False,
+                opening=False,
+            ).exclude(from_account__visible=False)
+        )
+        to_mc = self._build_tx_converter(live_txs, main_currency_pk)
+        live_spent_map = {}  # (tag_id, month) -> Decimal
+        for tx in live_txs:
+            key = (tx.tag_id, tx.date.month)
+            live_spent_map[key] = live_spent_map.get(key, Decimal('0')) + to_mc(tx)
+
+        # Build per-tag yearly history rows
+        tag_rows = []
+        month_totals_assigned = {m: Decimal('0') for m in range(1, 13)}
+        month_totals_has_assigned = {m: False for m in range(1, 13)}
+        month_totals_spent = {m: Decimal('0') for m in range(1, 13)}
+        month_totals_has_spent = {m: False for m in range(1, 13)}
+        recorded_snapshots = 0
+        total_goal_monthly = Decimal('0')
+
+        for tag in tags_to_report:
+            goal = round(Decimal(tag.month_goal or 0), 2)
+            total_goal_monthly += goal
+
+            months_data = []
+            assigned_vals = []
+            spent_vals = []
+            total_spent_year = Decimal('0')
+            first_assigned = None
+            latest_assigned = None
+            latest_assigned_month = None
+            prev_assigned = None
+            months_over_goal = 0
+            tag_snapshots = 0
+
+            for m, m_name, m_short in self.MONTH_NAMES:
+                th = th_map.get((tag.pk, m))
+                has_snapshot = th is not None
+                assigned = None
+                spent = None
+                spent_source = None  # 'history' or 'live'
+                live_spent = round(live_spent_map[(tag.pk, m)], 2) if (tag.pk, m) in live_spent_map else None
+
+                if th is not None:
+                    tag_snapshots += 1
+                    recorded_snapshots += 1
+                    assigned = round(Decimal(th.amount or 0), 2)
+                    spent = round(Decimal(th.spent or 0), 2)
+                    spent_source = 'history'
+                    month_totals_assigned[m] += assigned
+                    month_totals_has_assigned[m] = True
+                    month_totals_spent[m] += spent
+                    month_totals_has_spent[m] = True
+                elif live_spent is not None and live_spent > 0:
+                    spent = live_spent
+                    spent_source = 'live'
+                    month_totals_spent[m] += spent
+                    month_totals_has_spent[m] = True
+
+                delta_assigned = None
+                if assigned is not None:
+                    assigned_vals.append(assigned)
+                    if first_assigned is None:
+                        first_assigned = assigned
+                    latest_assigned = assigned
+                    latest_assigned_month = m
+                    if prev_assigned is not None:
+                        delta_assigned = round(assigned - prev_assigned, 2)
+                    prev_assigned = assigned
+
+                over_goal = False
+                if spent is not None:
+                    if spent > 0:
+                        spent_vals.append(spent)
+                    total_spent_year += spent
+                    if goal > 0 and spent > goal:
+                        over_goal = True
+                        months_over_goal += 1
+
+                months_data.append({
+                    'month': m,
+                    'name': m_name,
+                    'short': m_short,
+                    'has_snapshot': has_snapshot,
+                    'assigned': assigned,
+                    'spent': spent,
+                    'spent_source': spent_source,
+                    'live_spent': live_spent,
+                    'delta_assigned': delta_assigned,
+                    'over_goal': over_goal,
+                    'remaining': round(assigned - spent, 2) if (assigned is not None and spent is not None) else None,
+                })
+
+            avg_assigned = round(sum(assigned_vals, Decimal('0')) / Decimal(len(assigned_vals)), 2) if assigned_vals else None
+            min_assigned = round(min(assigned_vals), 2) if assigned_vals else None
+            max_assigned = round(max(assigned_vals), 2) if assigned_vals else None
+            delta_year = round(latest_assigned - first_assigned, 2) if (first_assigned is not None and latest_assigned is not None) else None
+
+            total_spent_year = round(total_spent_year, 2)
+            active_spent_months = len(spent_vals)
+            avg_spent = round(total_spent_year / Decimal(active_spent_months), 2) if active_spent_months else Decimal('0.00')
+            max_spent = round(max(spent_vals), 2) if spent_vals else Decimal('0.00')
+            vs_goal_pct = round(((avg_spent - goal) / goal) * Decimal('100'), 1) if (goal > 0 and avg_spent > 0) else None
+
+            tag_rows.append({
+                'tag': tag,
+                'goal': goal,
+                'months': months_data,
+                'snapshots': tag_snapshots,
+                'has_any_data': (tag_snapshots > 0 or total_spent_year > 0),
+                'avg_assigned': avg_assigned,
+                'min_assigned': min_assigned,
+                'max_assigned': max_assigned,
+                'first_assigned': first_assigned,
+                'latest_assigned': latest_assigned,
+                'latest_assigned_month': latest_assigned_month,
+                'delta_year': delta_year,
+                'total_spent': total_spent_year,
+                'avg_spent': avg_spent,
+                'max_spent': max_spent,
+                'active_spent_months': active_spent_months,
+                'months_over_goal': months_over_goal,
+                'vs_goal_pct': vs_goal_pct,
+            })
+
+        # Sort tags with data first by max activity (latest assigned + total spent)
+        tag_rows.sort(
+            key=lambda r: (
+                r['has_any_data'],
+                float(r['latest_assigned'] or 0) + float(r['total_spent'] or 0),
+                r['tag'].name.lower(),
+            ),
+            reverse=True,
+        )
+
+        # Monthly aggregate summary
+        months_summary = []
+        peak_assigned_val = None
+        peak_assigned_month_name = '-'
+        latest_total_assigned = None
+        latest_total_assigned_month_name = '-'
+        months_with_snapshots = 0
+        total_spent_all = Decimal('0')
+
+        for m, m_name, m_short in self.MONTH_NAMES:
+            tot_a = round(month_totals_assigned[m], 2) if month_totals_has_assigned[m] else None
+            tot_s = round(month_totals_spent[m], 2) if month_totals_has_spent[m] else None
+            if tot_a is not None:
+                months_with_snapshots += 1
+                latest_total_assigned = tot_a
+                latest_total_assigned_month_name = m_name
+                if peak_assigned_val is None or tot_a > peak_assigned_val:
+                    peak_assigned_val = tot_a
+                    peak_assigned_month_name = m_name
+            if tot_s is not None:
+                total_spent_all += tot_s
+            months_summary.append({
+                'month': m,
+                'name': m_name,
+                'short': m_short,
+                'assigned': tot_a,
+                'spent': tot_s,
+            })
+
+        total_spent_all = round(total_spent_all, 2)
+        goal_coverage_pct = round((latest_total_assigned / total_goal_monthly) * Decimal('100'), 1) if (latest_total_assigned is not None and total_goal_monthly > 0) else None
+
+        # Handle CSV export
+        fmt = (request.GET.get('format') or '').lower()
+        if fmt == 'csv':
+            response = HttpResponse(content_type='text/csv; charset=utf-8')
+            response['Content-Disposition'] = f'attachment; filename="tag_yearly_history_{year}.csv"'
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            writer.writerow([
+                _('Tag'), _('Year'), _('Month'), _('Assigned (%(code)s)') % {'code': main_currency.code},
+                _('Spent (%(code)s)') % {'code': main_currency.code}, _('Monthly Goal'),
+                _('MoM Assigned Δ'), _('Source'),
+            ])
+            for row in tag_rows:
+                for md in row['months']:
+                    src = _('History') if md['spent_source'] == 'history' else (_('Live Tx') if md['spent_source'] == 'live' else '-')
+                    writer.writerow([
+                        row['tag'].name,
+                        year,
+                        str(md['name']),
+                        f"{md['assigned']:.2f}" if md['assigned'] is not None else '',
+                        f"{md['spent']:.2f}" if md['spent'] is not None else '',
+                        f"{row['goal']:.2f}",
+                        f"{md['delta_assigned']:.2f}" if md['delta_assigned'] is not None else '',
+                        src,
+                    ])
+            return response
+
+        # Handle multi-sheet XLSX export
+        if fmt == 'xlsx':
+            wb = SimpleXlsxBuilder()
+            short_labels = [str(s) for _, _, s in self.MONTH_NAMES]
+            mc = main_currency.code
+
+            # Sheet 1: Assigned Matrix
+            a_headers = [_('Tag')] + short_labels + [_('Avg.'), _('Min'), _('Max'), _('Latest'), _('Δ Year')]
+            a_rows = [
+                {'height': 24, 'cells': [(_('Tag Yearly History — Assigned (%(y)s, %(mc)s)') % {'y': year, 'mc': mc}, 1, 'str')]},
+                {'height': 18, 'cells': [(f"{_('Year')}: {year}  |  {_('Base currency')}: {mc}", 2, 'str')]},
+                {'height': 6, 'cells': []},
+                {'height': 22, 'cells': [(h, 3, 'str') for h in a_headers]},
+            ]
+            for idx, r in enumerate(tag_rows):
+                alt = idx % 2 == 1
+                st_t = 5 if alt else 4
+                st_n = 7 if alt else 6
+                cells = [(r['tag'].name, st_t, 'str')]
+                for md in r['months']:
+                    cells.append((float(md['assigned']) if md['assigned'] is not None else '', st_n if md['assigned'] is not None else st_t, 'num' if md['assigned'] is not None else 'str'))
+                for val in (r['avg_assigned'], r['min_assigned'], r['max_assigned'], r['latest_assigned'], r['delta_year']):
+                    cells.append((float(val) if val is not None else '', st_n if val is not None else st_t, 'num' if val is not None else 'str'))
+                a_rows.append(cells)
+
+            # Totals row
+            tot_cells = [(_('TOTAL'), 12, 'str')]
+            for ms in months_summary:
+                tot_cells.append((float(ms['assigned']) if ms['assigned'] is not None else '', 13 if ms['assigned'] is not None else 12, 'num' if ms['assigned'] is not None else 'str'))
+            tot_cells.extend([('', 12, 'str')] * 5)
+            a_rows.append(tot_cells)
+            wb.add_sheet(
+                _('Assigned Matrix'),
+                a_rows,
+                col_widths=[24] + [11] * 12 + [12, 12, 12, 12, 12],
+                freeze_row=4,
+                merges=['A1:R1', 'A2:R2'],
+            )
+
+            # Sheet 2: Spent Matrix
+            s_headers = [_('Tag')] + short_labels + [_('Total'), _('Avg. / Mo'), _('Max'), _('Goal')]
+            s_rows = [
+                {'height': 24, 'cells': [(_('Tag Yearly History — Spent (%(y)s, %(mc)s)') % {'y': year, 'mc': mc}, 1, 'str')]},
+                {'height': 18, 'cells': [(_('Uses TagHistory.spent when available, otherwise live external expenses.'), 2, 'str')]},
+                {'height': 6, 'cells': []},
+                {'height': 22, 'cells': [(h, 3, 'str') for h in s_headers]},
+            ]
+            for idx, r in enumerate(tag_rows):
+                alt = idx % 2 == 1
+                st_t = 5 if alt else 4
+                st_n = 7 if alt else 6
+                cells = [(r['tag'].name, st_t, 'str')]
+                for md in r['months']:
+                    cells.append((float(md['spent']) if md['spent'] is not None else '', st_n if md['spent'] is not None else st_t, 'num' if md['spent'] is not None else 'str'))
+                for val in (r['total_spent'], r['avg_spent'], r['max_spent'], r['goal']):
+                    cells.append((float(val) if val is not None else '', st_n, 'num'))
+                s_rows.append(cells)
+
+            st_cells = [(_('TOTAL'), 12, 'str')]
+            for ms in months_summary:
+                st_cells.append((float(ms['spent']) if ms['spent'] is not None else '', 13 if ms['spent'] is not None else 12, 'num' if ms['spent'] is not None else 'str'))
+            st_cells.extend([(float(total_spent_all), 13, 'num'), ('', 12, 'str'), ('', 12, 'str'), (float(total_goal_monthly), 13, 'num')])
+            s_rows.append(st_cells)
+            wb.add_sheet(
+                _('Spent Matrix'),
+                s_rows,
+                col_widths=[24] + [11] * 12 + [13, 12, 12, 12],
+                freeze_row=4,
+                merges=['A1:Q1', 'A2:Q2'],
+            )
+
+            resp = HttpResponse(
+                wb.to_bytes(),
+                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            )
+            resp['Content-Disposition'] = f'attachment; filename="tag_yearly_history_{year}.xlsx"'
+            return resp
+
+        # Chart.js payload (top 6 active tags for multi-line evolution, or just the selected tag)
+        top_tags = [r for r in tag_rows if r['has_any_data']][:6]
+        chart_data = {
+            'currency': main_currency.code,
+            'year': year,
+            'single_tag': bool(selected_tag_id),
+            'single_goal': float(total_goal_monthly) if selected_tag_id and total_goal_monthly > 0 else None,
+            'month_labels': [str(s) for _, _, s in self.MONTH_NAMES],
+            'total_assigned': [float(m['assigned']) if m['assigned'] is not None else None for m in months_summary],
+            'total_spent': [float(m['spent']) if m['spent'] is not None else 0.0 for m in months_summary],
+            'series_assigned': [
+                {
+                    'name': r['tag'].name,
+                    'data': [float(md['assigned']) if md['assigned'] is not None else None for md in r['months']],
+                }
+                for r in top_tags
+            ],
+            'series_spent': [
+                {
+                    'name': r['tag'].name,
+                    'data': [float(md['spent']) if md['spent'] is not None else 0.0 for md in r['months']],
+                }
+                for r in top_tags
+            ],
+        }
+
+        context = {
+            'year': year,
+            'available_years': available_years,
+            'all_tags': all_user_tags,
+            'selected_tag_id': selected_tag_id,
+            'metric': metric,
+            'main_currency': main_currency,
+            'months': self.MONTH_NAMES,
+            'tag_rows': tag_rows,
+            'months_summary': months_summary,
+            'recorded_snapshots': recorded_snapshots,
+            'months_with_snapshots': months_with_snapshots,
+            'peak_assigned_val': peak_assigned_val,
+            'peak_assigned_month_name': peak_assigned_month_name,
+            'latest_total_assigned': latest_total_assigned,
+            'latest_total_assigned_month_name': latest_total_assigned_month_name,
+            'total_spent_all': total_spent_all,
+            'total_goal_monthly': total_goal_monthly,
+            'goal_coverage_pct': goal_coverage_pct,
+            'chart_data': chart_data,
+        }
+        return render(request, self.template_name, context)
+
+
 class AccountCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View):
     """
     Interactive cash flow, deviation, and financial health indicators report
