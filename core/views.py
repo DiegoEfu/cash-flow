@@ -8,6 +8,7 @@ Most of them are generic views that use Django's generic view system.
 """
 
 from typing import Any
+from django.utils.translation import gettext as _, gettext_lazy as _l
 from django.db.models.query import QuerySet
 from django.db.models import Sum, F, Prefetch, Case, When, Q, Value
 from django.db.models.functions import Coalesce
@@ -310,7 +311,7 @@ class LoginView(LoginView):
         response = super().post(request, *args, **kwargs)
 
         if(response.status_code == 200 and not request.user.is_authenticated):
-            messages.warning(request, "Provided credentials are invalid.")
+            messages.warning(request, _("Provided credentials are invalid."))
 
         return response
     
@@ -354,7 +355,7 @@ class SignUpView(FormView):
 
             MainCurrency.objects.create(user=form.instance, currency=Currency.objects.get(pk=self.request.POST['main_currency']))
 
-            messages.success(self.request, "Your account has been created successfully. Now log in.")
+            messages.success(self.request, _("Your account has been created successfully. Now log in."))
 
         return res
     
@@ -370,7 +371,7 @@ class SignUpView(FormView):
         HttpResponse: The response to return to the user, indicating the form was invalid.
         """
 
-        messages.error(self.request, "An error has ocurred while creating your user.")
+        messages.error(self.request, _("An error has ocurred while creating your user."))
         return super().form_invalid(form)
 
 class GeneralListView(LoginRequiredMixin, ListView):
@@ -653,10 +654,10 @@ class AccountListView(GeneralListView):
                     account.save()
 
             except Account.DoesNotExist:
-                messages.error(request, "The account you are trying to delete does not exist.")
+                messages.error(request, _("The account you are trying to delete does not exist."))
                 return redirect("/accounts")
 
-            messages.warning(request, "The account has been deleted successfully.")
+            messages.warning(request, _("The account has been deleted successfully."))
             return redirect("/accounts")
 
 class AccountSumaryTableView(AccountListView):
@@ -789,7 +790,7 @@ class AccountCreation(LoginRequiredMixin, FormView):
             for tag in Tag.objects.filter(user=self.request.user):
                 MoneyTag.objects.get_or_create(tag=tag, account=form.instance, defaults={'amount': Decimal('0.00')})
 
-        messages.success(self.request, "The account has been created successfully.")
+        messages.success(self.request, _("The account has been created successfully."))
         return res
     
     def form_invalid(self, form: Any) -> HttpResponse:
@@ -846,7 +847,7 @@ class AccountUpdate(AccountCreation):
             form = self.form_class(form.data, instance=instance)
             form.save()
 
-            messages.success(self.request, "The Account has been updated successfully.")
+            messages.success(self.request, _("The Account has been updated successfully."))
 
         return redirect("/accounts")
     
@@ -1087,7 +1088,7 @@ class TransactionCreation(LoginRequiredMixin, FormView):
                 historic_balance.balance = account.current_balance
                 historic_balance.save()
 
-            messages.success(self.request, "The Transaction has been made successfully.")            
+            messages.success(self.request, _("The Transaction has been made successfully."))            
 
         return redirect(f"/transactions/{account.pk}")
 
@@ -1190,7 +1191,7 @@ class TransactionCreation(LoginRequiredMixin, FormView):
         Returns:
         HttpResponse: The rendered template with the invalid form.
         """
-        messages.error(self.request, "An error has ocurred while creating your Transaction.")
+        messages.error(self.request, _("An error has ocurred while creating your Transaction."))
         account = get_object_or_404(Account, pk=self.kwargs['pk'], owner=self.request.user)
         return render(self.request, 'partials/transactions/form.html', {'form': form, 'account': account})
     
@@ -1320,7 +1321,7 @@ class TransactionUpdate(TransactionCreation):
                 if old_tx_year != datetime.datetime.now().year or old_tx_month != datetime.datetime.now().month:
                     update_tag_history(old_tag_pk)
 
-            messages.success(self.request, "The Transaction has been updated successfully.")
+            messages.success(self.request, _("The Transaction has been updated successfully."))
 
         return redirect(f"/transactions/{account.pk}")
     
@@ -1458,9 +1459,9 @@ def transaction_detail(request, pk):
     # Permission check: ensure user owns the account or the transaction
     if transaction_obj.from_account and transaction_obj.from_account.owner != request.user:
         if transaction_obj.user != request.user:
-            return HttpResponseForbidden("You do not have permission to view this transaction.")
+            return HttpResponseForbidden(_("You do not have permission to view this transaction."))
     elif transaction_obj.user and transaction_obj.user != request.user:
-        return HttpResponseForbidden("You do not have permission to view this transaction.")
+        return HttpResponseForbidden(_("You do not have permission to view this transaction."))
 
     main_currency = request.user.main_currency.currency
 
@@ -1656,7 +1657,7 @@ class TagCreation(LoginRequiredMixin, FormView):
             for account in Account.objects.filter(owner=self.request.user):
                 MoneyTag.objects.get_or_create(tag=form.instance, account=account, defaults={'amount': Decimal('0.00')})
 
-        messages.success(self.request, "The tag has been created successfully.")
+        messages.success(self.request, _("The tag has been created successfully."))
 
         return redirect("/tags")
 
@@ -1928,7 +1929,7 @@ class TagUpdate(LoginRequiredMixin, FormView):
         HttpResponse: A redirect response to the success URL after the tag is successfully updated.
         """
         form.save()
-        messages.success(self.request, "The tag has been updated successfully.")
+        messages.success(self.request, _("The tag has been updated successfully."))
 
         return redirect("/tags")
 
@@ -2134,12 +2135,12 @@ class TagAssignment(LoginRequiredMixin, View):
                     if form.is_valid():
                         val = form.cleaned_data.get('amount') or Decimal('0.00')
                         if val < 0:
-                            messages.error(request, f"The amount for tag {tag.name} cannot be negative.")
+                            messages.error(request, _("The amount for tag %(tag)s cannot be negative.") % {'tag': tag.name})
                             return render(request, self.template_name, self.get_context_data(request.POST))
                         total_assigned_submitted += val
                         processed_tags.append((form, money_tag))
                     else:
-                        messages.error(request, "An error has occurred while assigning your tags.")
+                        messages.error(request, _("An error has occurred while assigning your tags."))
                         return render(request, self.template_name, self.get_context_data(request.POST))
                 else:
                     processed_tags.append((None, money_tag))
@@ -2147,7 +2148,11 @@ class TagAssignment(LoginRequiredMixin, View):
             if total_assigned_submitted > account.current_balance:
                 messages.error(
                     request,
-                    f"The total assigned amount ({total_assigned_submitted:.2f} {account.currency.code}) cannot exceed the account balance ({account.current_balance:.2f} {account.currency.code})."
+                    _("The total assigned amount (%(assigned)s %(code)s) cannot exceed the account balance (%(balance)s %(code)s).") % {
+                        'assigned': f"{total_assigned_submitted:.2f}",
+                        'balance': f"{account.current_balance:.2f}",
+                        'code': account.currency.code,
+                    }
                 )
                 return render(request, self.template_name, self.get_context_data(request.POST))
 
@@ -2159,7 +2164,7 @@ class TagAssignment(LoginRequiredMixin, View):
                     money_tag.save()
                 update_tag_history(money_tag.tag.pk)
             
-            messages.success(request, "Your tags have been successfully updated.")            
+            messages.success(request, _("Your tags have been successfully updated."))            
 
         return redirect(f"/transactions/{account.pk}/")
 
@@ -2355,13 +2360,13 @@ class ChangePasswordView(LoginRequiredMixin, FormView):
         if user.check_password(form.cleaned_data['current_password']):
             user.set_password(form.cleaned_data['new_password'])
             user.save()
-            messages.success(self.request, 'Password changed successfully! Now log in again')
+            messages.success(self.request, _('Password changed successfully! Now log in again'))
             
             response = HttpResponse(status=201)
             response['HX-Location'] = reverse('login')
             return response
         else:
-            messages.error(self.request, 'The current password you introduced is not correct.')
+            messages.error(self.request, _('The current password you introduced is not correct.'))
             return self.form_invalid(form)
 
     def form_invalid(self, form):
@@ -2381,7 +2386,7 @@ class ChangePasswordView(LoginRequiredMixin, FormView):
         """
 
         if form.cleaned_data['new_password'] != form.cleaned_data['repeat_password']:
-            messages.error(self.request, 'The new passwords do not match.')
+            messages.error(self.request, _('The new passwords do not match.'))
     
         return render(self.request, self.template_name, {'form': form})
 
@@ -2722,7 +2727,7 @@ class TransferCreationView(TransactionCreation):
                         raise Exception("The transference is invalid.")
         except Exception as e:
             print(str(e))
-            messages.error(request, "An error has occurred while transferring the money.")
+            messages.error(request, _("An error has occurred while transferring the money."))
             failed_form = self.form_class(request.POST)
             failed_form.is_valid()
             return render(request, self.template_name, {'form': failed_form, 'account': Account.objects.get(pk=self.kwargs['pk'])})
@@ -2731,7 +2736,7 @@ class TransferCreationView(TransactionCreation):
         for _ in storage:
             storage.used = True
             
-        messages.success(request, "The transfer was successful.")
+        messages.success(request, _("The transfer was successful."))
         print(f"/transactions/{self.kwargs['pk']}/")
         return redirect(f"/transactions/{self.kwargs['pk']}/")
     
@@ -2820,7 +2825,7 @@ def set_tag_amount(request, tag_id):
     HttpResponse: Redirects to the tags page upon success or failure.
     """
     if request.method != 'POST':
-        messages.error(request, "Invalid request method.")
+        messages.error(request, _("Invalid request method."))
         return redirect('/tags/')
 
     tag = Tag.objects.filter(pk=tag_id, user=request.user).first()
@@ -2829,12 +2834,12 @@ def set_tag_amount(request, tag_id):
 
     dest_account_id = request.POST.get('account')
     if not dest_account_id:
-        messages.error(request, "Destination account is required.")
+        messages.error(request, _("Destination account is required."))
         return redirect('/tags/')
 
     dest_account = Account.objects.filter(pk=dest_account_id, owner=request.user, visible=True).select_related('currency').first()
     if not dest_account:
-        messages.error(request, "The destination account does not exist or you do not have permission to access it.")
+        messages.error(request, _("The destination account does not exist or you do not have permission to access it."))
         return redirect('/tags/')
 
     try:
@@ -2843,12 +2848,12 @@ def set_tag_amount(request, tag_id):
             dest_available = max(Decimal('0.00'), dest_account.current_balance - dest_assigned)
 
             if dest_available <= 0:
-                messages.error(request, f"Cannot allocate funds to {dest_account.name}: the account has no available unassigned balance.")
+                messages.error(request, _("Cannot allocate funds to %(account)s: the account has no available unassigned balance.") % {'account': dest_account.name})
                 return redirect('/tags/')
 
             source_money_tags = MoneyTag.objects.filter(tag=tag, amount__gt=0).exclude(account=dest_account).select_related('account', 'account__currency')
             if not source_money_tags.exists():
-                messages.error(request, f"The tag {tag.name} has no funds in other accounts to reallocate.")
+                messages.error(request, _("The tag %(tag)s has no funds in other accounts to reallocate.") % {'tag': tag.name})
                 return redirect('/tags/')
 
             # Calculate total source funds converted to destination account currency
@@ -2862,24 +2867,34 @@ def set_tag_amount(request, tag_id):
                 try:
                     requested_amount = Decimal(amount_input.strip())
                 except Exception:
-                    messages.error(request, "Invalid amount specified.")
+                    messages.error(request, _("Invalid amount specified."))
                     return redirect('/tags/')
 
                 if requested_amount <= 0:
-                    messages.error(request, "Amount must be greater than zero.")
+                    messages.error(request, _("Amount must be greater than zero."))
                     return redirect('/tags/')
 
                 if requested_amount > dest_available:
                     messages.error(
                         request,
-                        f"The requested amount ({requested_amount} {dest_account.currency.code}) exceeds {dest_account.name}'s available unassigned balance ({dest_available:.2f} {dest_account.currency.code})."
+                        _("The requested amount (%(req)s %(code)s) exceeds %(account)s's available unassigned balance (%(avail)s %(code)s).") % {
+                            'req': requested_amount,
+                            'code': dest_account.currency.code,
+                            'account': dest_account.name,
+                            'avail': f"{dest_available:.2f}",
+                        }
                     )
                     return redirect('/tags/')
 
                 if requested_amount > total_source_in_dest:
                     messages.error(
                         request,
-                        f"The requested amount ({requested_amount} {dest_account.currency.code}) exceeds total funds available in other accounts for tag {tag.name} ({total_source_in_dest:.2f} {dest_account.currency.code})."
+                        _("The requested amount (%(req)s %(code)s) exceeds total funds available in other accounts for tag %(tag)s (%(avail)s %(code)s).") % {
+                            'req': requested_amount,
+                            'code': dest_account.currency.code,
+                            'tag': tag.name,
+                            'avail': f"{total_source_in_dest:.2f}",
+                        }
                     )
                     return redirect('/tags/')
 
@@ -2888,7 +2903,7 @@ def set_tag_amount(request, tag_id):
                 amount_to_transfer = min(total_source_in_dest, dest_available)
 
             if amount_to_transfer <= 0:
-                messages.error(request, "No funds could be reallocated.")
+                messages.error(request, _("No funds could be reallocated."))
                 return redirect('/tags/')
 
             # Deduct amount_to_transfer from source accounts
@@ -2918,11 +2933,16 @@ def set_tag_amount(request, tag_id):
             dest_mt.save()
 
             update_tag_history(tag.pk)
-            messages.success(request, f"Successfully reallocated {amount_to_transfer:.2f} {dest_account.currency.code} of {tag.name} to {dest_account.name}.")
+            messages.success(request, _("Successfully reallocated %(amount)s %(code)s of %(tag)s to %(account)s.") % {
+                'amount': f"{amount_to_transfer:.2f}",
+                'code': dest_account.currency.code,
+                'tag': tag.name,
+                'account': dest_account.name,
+            })
             return redirect('/tags/')
     except Exception as e:
         print(str(e))
-        messages.error(request, "An error has occurred while reallocating the tag funds.")
+        messages.error(request, _("An error has occurred while reallocating the tag funds."))
         return redirect('/tags/')
   
 @login_required
@@ -2940,7 +2960,7 @@ def reassign_tag(request, tag_id):
     HttpResponse: Redirects to the tags page upon success or failure.
     """
     if request.method != 'POST':
-        messages.error(request, "Invalid request method.")
+        messages.error(request, _("Invalid request method."))
         return redirect('/tags/')
 
     tag = Tag.objects.filter(pk=tag_id, user=request.user).first()
@@ -2949,16 +2969,16 @@ def reassign_tag(request, tag_id):
 
     tag2_id = request.POST.get('tag2_id')
     if not tag2_id:
-        messages.error(request, "Destination tag is required.")
+        messages.error(request, _("Destination tag is required."))
         return redirect('/tags/')
 
     tag2 = Tag.objects.filter(pk=tag2_id, user=request.user).first()
     if not tag2:
-        messages.error(request, "Destination tag not found.")
+        messages.error(request, _("Destination tag not found."))
         return redirect('/tags/')
 
     if tag.pk == tag2.pk:
-        messages.warning(request, "Source and destination tags are the same.")
+        messages.warning(request, _("Source and destination tags are the same."))
         return redirect('/tags/')
 
     try:
@@ -2978,10 +2998,10 @@ def reassign_tag(request, tag_id):
             update_tag_history(tag.pk)
             update_tag_history(tag2.pk)
 
-            messages.success(request, f"Successfully reassigned tag {tag.name} to {tag2.name}.")
+            messages.success(request, _("Successfully reassigned tag %(tag1)s to %(tag2)s.") % {'tag1': tag.name, 'tag2': tag2.name})
     except Exception as e:
         print(str(e))
-        messages.error(request, "An error has occurred while reassigning the tag.")
+        messages.error(request, _("An error has occurred while reassigning the tag."))
 
     return redirect('/tags/')
 
@@ -3083,13 +3103,13 @@ def exchange_rate_history_api(request):
     c1_pk = request.GET.get('currency1')
     c2_pk = request.GET.get('currency2')
     if not c1_pk or not c2_pk:
-        return JsonResponse({'success': False, 'error': 'Please select both currencies.'}, status=400)
+        return JsonResponse({'success': False, 'error': _('Please select both currencies.')}, status=400)
 
     try:
         c1 = Currency.objects.get(pk=c1_pk)
         c2 = Currency.objects.get(pk=c2_pk)
     except (Currency.DoesNotExist, ValueError):
-        return JsonResponse({'success': False, 'error': 'Invalid currency selection.'}, status=400)
+        return JsonResponse({'success': False, 'error': _('Invalid currency selection.')}, status=400)
 
     if c1.pk == c2.pk:
         return JsonResponse({
@@ -3098,7 +3118,7 @@ def exchange_rate_history_api(request):
             'currency2': {'id': c2.pk, 'code': c2.code, 'name': c2.name},
             'points': [],
             'stats': None,
-            'message': 'Select two different currencies to compare.',
+            'message': _('Select two different currencies to compare.'),
         })
 
     qs = ExchangeRate.objects.filter(currency1=c1, currency2=c2)
@@ -3244,7 +3264,7 @@ class UpdateExchangeRatesView(SuperuserRequiredMixin, View):
                 continue
             val_str = request.POST.get(f'rate_{c.code}')
             if not val_str:
-                messages.error(request, f"Please provide an exchange rate for {c.code}.")
+                messages.error(request, _("Please provide an exchange rate for %(code)s.") % {'code': c.code})
                 return redirect('update_exchange_rates')
             try:
                 val_clean = val_str.strip().replace(',', '.')
@@ -3253,7 +3273,7 @@ class UpdateExchangeRatesView(SuperuserRequiredMixin, View):
                     raise ValueError()
                 rates_vs_usd[c.code] = rate_val
             except Exception:
-                messages.error(request, f"Invalid rate for {c.code}: '{val_str}'. Must be a positive number.")
+                messages.error(request, _("Invalid rate for %(code)s: '%(val)s'. Must be a positive number.") % {'code': c.code, 'val': val_str})
                 return redirect('update_exchange_rates')
 
         reconcile = request.POST.get('reconcile') == 'on'
@@ -3294,7 +3314,11 @@ class UpdateExchangeRatesView(SuperuserRequiredMixin, View):
                             date=datetime.datetime.combine(target_date, datetime.datetime.now().time()),
                         )
 
-        messages.success(request, f"Successfully updated exchange rates for {len(currencies)} currencies ({pairs_count} pairs) on {target_date}.")
+        messages.success(request, _("Successfully updated exchange rates for %(count)s currencies (%(pairs)s pairs) on %(date)s.") % {
+            'count': len(currencies),
+            'pairs': pairs_count,
+            'date': target_date,
+        })
         return redirect('exchange_rate_list')
 
 @login_required
@@ -3304,14 +3328,14 @@ def fetch_bcv_rates(request):
     Returns JSON with scraped values and computed rates vs the dollar.
     """
     if not request.user.is_superuser:
-        return HttpResponseForbidden("Only superusers can fetch or update global exchange rates.")
+        return HttpResponseForbidden(_("Only superusers can fetch or update global exchange rates."))
     res = scrape_bcv_rates()
     if not res or not res.get('success'):
-        return JsonResponse({'success': False, 'error': res.get('error') if res else 'Could not connect to BCV website.'})
+        return JsonResponse({'success': False, 'error': res.get('error') if res else _('Could not connect to BCV website.')})
 
     dolar = res.get('dolar')
     if not dolar or dolar <= 0:
-        return JsonResponse({'success': False, 'error': 'Invalid dollar rate returned by BCV.'})
+        return JsonResponse({'success': False, 'error': _('Invalid dollar rate returned by BCV.')})
 
     rates_vs_usd = {
         'VES': dolar,
@@ -3345,10 +3369,10 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
     """
     template_name = 'partials/tags/report.html'
     MONTH_NAMES = [
-        (1, 'Enero', 'Ene'), (2, 'Febrero', 'Feb'), (3, 'Marzo', 'Mar'),
-        (4, 'Abril', 'Abr'), (5, 'Mayo', 'May'), (6, 'Junio', 'Jun'),
-        (7, 'Julio', 'Jul'), (8, 'Agosto', 'Ago'), (9, 'Septiembre', 'Sep'),
-        (10, 'Octubre', 'Oct'), (11, 'Noviembre', 'Nov'), (12, 'Diciembre', 'Dic'),
+        (1, _l('January'), _l('Jan')), (2, _l('February'), _l('Feb')), (3, _l('March'), _l('Mar')),
+        (4, _l('April'), _l('Apr')), (5, _l('May'), _l('May')), (6, _l('June'), _l('Jun')),
+        (7, _l('July'), _l('Jul')), (8, _l('August'), _l('Aug')), (9, _l('September'), _l('Sep')),
+        (10, _l('October'), _l('Oct')), (11, _l('November'), _l('Nov')), (12, _l('December'), _l('Dec')),
     ]
 
     def _build_tx_converter(self, transactions, main_currency_pk):
@@ -3395,12 +3419,12 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
     def _classify_deviation(self, pct, z_score=None, over_goal=False):
         """Classifies relative deviation severity and returns badge metadata."""
         if (z_score is not None and z_score >= Decimal('1.5')) or (pct is not None and pct >= Decimal('50')):
-            return ('high', 'Alerta Alta', 'badge-error')
+            return ('high', _('High Alert'), 'badge-error')
         if (pct is not None and pct >= Decimal('25')) or over_goal:
-            return ('moderate', 'Moderada', 'badge-warning')
+            return ('moderate', _('Moderate'), 'badge-warning')
         if pct is not None and pct <= Decimal('-25'):
-            return ('favorable', 'Bajo Promedio', 'badge-success')
-        return ('normal', 'Estable', 'badge-ghost')
+            return ('favorable', _('Below Avg.'), 'badge-success')
+        return ('normal', _('Stable'), 'badge-ghost')
 
     def _calc_stats(self, values):
         """Computes mean and population std dev over Decimal values."""
@@ -3532,9 +3556,9 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             response.write('\ufeff')
             writer = csv.writer(response)
             writer.writerow([
-                'Tag', 'Fecha', 'Cuenta', 'Descripción', 'Tipo',
-                'Interna', 'Moneda Original', 'Monto Original',
-                f'Monto ({main_currency.code})', 'Referencia'
+                _('Tag'), _('Date'), _('Account'), _('Description'), _('Type'),
+                _('Internal'), _('Original Currency'), _('Original Amount'),
+                _('Amount (%(code)s)') % {'code': main_currency.code}, _('Reference')
             ])
             for tag in tags_to_report:
                 for tx in txs_by_tag[tag.pk]:
@@ -3547,8 +3571,8 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
                         tx.date.strftime('%Y-%m-%d %H:%M'),
                         tx.from_account.name if tx.from_account else '-',
                         tx.description or '',
-                        'Entrada' if tx.transaction_type == '+' else 'Salida',
-                        'Sí' if tx.internal else 'No',
+                        _('Income') if tx.transaction_type == '+' else _('Expense'),
+                        _('Yes') if tx.internal else _('No'),
                         tx.from_account.currency.code if tx.from_account else main_currency.code,
                         f"{tx.amount:.2f}",
                         f"{signed_mc:.2f}",
@@ -3650,7 +3674,7 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
                         'period': f"{self.MONTH_NAMES[month - 1][1]} {year}",
                         'spent': total_out,
                         'baseline': baseline_avg if baseline_avg > 0 else goal,
-                        'baseline_label': 'Prom. 3 meses' if baseline_avg > 0 else 'Meta mensual',
+                        'baseline_label': _('3-month avg.') if baseline_avg > 0 else _('Monthly goal'),
                         'pct': deviation_pct if deviation_pct is not None else goal_dev_pct,
                         'z_score': z_score,
                         'level': level,
@@ -3692,7 +3716,7 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
                             'month': m,
                             'spent': m_out,
                             'baseline': baseline_avg if baseline_avg > 0 else goal,
-                            'baseline_label': 'Prom. mensual anual' if baseline_avg > 0 else 'Meta mensual',
+                            'baseline_label': _('Yearly monthly avg.') if baseline_avg > 0 else _('Monthly goal'),
                             'pct': m_pct if m_pct is not None else (round(((m_out - goal) / goal) * Decimal('100'), 1) if goal > 0 else None),
                             'z_score': m_z,
                             'level': m_level,
@@ -3722,7 +3746,7 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
                 deviation_pct = max_dev_pct
                 z_score = max_z
                 level = 'high' if any(a['level'] == 'high' for a in tag_anomalies) else ('moderate' if tag_anomalies else 'normal')
-                label = 'Con Picos' if level == 'high' else ('Moderada' if level == 'moderate' else 'Estable')
+                label = _('Spiky') if level == 'high' else (_('Moderate') if level == 'moderate' else _('Stable'))
                 badge_class = 'badge-error' if level == 'high' else ('badge-warning' if level == 'moderate' else 'badge-ghost')
 
             if tx_type_filter == '+':
@@ -3800,7 +3824,7 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             'tag_expenses': [float(r['total_out']) for r in active_reports],
             'tag_net_flows': [float(r['net_flow']) for r in active_reports],
             'tag_deviations': [float(r['deviation_pct']) if r['deviation_pct'] is not None else 0.0 for r in active_reports],
-            'month_labels': [m['short'] for m in global_monthly_summary],
+            'month_labels': [str(m['short']) for m in global_monthly_summary],
             'month_incomes': [float(m['income']) for m in global_monthly_summary],
             'month_expenses': [float(m['expense']) for m in global_monthly_summary],
             'month_net_flows': [float(m['net_flow']) for m in global_monthly_summary],
@@ -3852,12 +3876,12 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
 
         def _stability(cv, n_months):
             if n_months < 2 or cv is None:
-                return ('Único', 'badge-ghost')
+                return (_('One-off'), 'badge-ghost')
             if cv < Decimal('20'):
-                return ('Fijo', 'badge-success')
+                return (_('Fixed'), 'badge-success')
             if cv <= Decimal('50'):
-                return ('Variable', 'badge-warning')
-            return ('Volátil', 'badge-error')
+                return (_('Variable'), 'badge-warning')
+            return (_('Volatile'), 'badge-error')
 
         ext_global_months = {}
         ext_global_total = Decimal('0')
@@ -3882,7 +3906,7 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
                     ext_friction_total += val
             else:
                 tkey = '__none__'
-                tname = '(Sin etiqueta)'
+                tname = _('(Untagged)')
                 ext_untagged_total += val
                 ext_untagged_count += 1
             entry = ext_by_tag.setdefault(tkey, {'name': tname, 'total': Decimal('0'), 'count': 0, 'months': {}})
@@ -4029,15 +4053,15 @@ def serve_transaction_voucher(request, pk):
         owns_account = tx.from_account and tx.from_account.owner_id == request.user.pk
         owns_tx = tx.user_id == request.user.pk
         if not (owns_account or owns_tx):
-            return HttpResponseForbidden("You do not have permission to access this voucher.")
+            return HttpResponseForbidden(_("You do not have permission to access this voucher."))
 
     if not tx.voucher or not tx.voucher.name:
-        raise Http404("Voucher not found.")
+        raise Http404(_("Voucher not found."))
 
     media_root = os.path.realpath(settings.MEDIA_ROOT)
     file_path = os.path.realpath(tx.voucher.path)
     if not file_path.startswith(media_root + os.sep) or not os.path.isfile(file_path):
-        raise Http404("Voucher file not found.")
+        raise Http404(_("Voucher file not found."))
 
     response = FileResponse(open(file_path, 'rb'), as_attachment=request.GET.get('download') == '1')
     response['X-Content-Type-Options'] = 'nosniff'
@@ -4323,7 +4347,7 @@ class AdminUserUpdateView(SuperuserRequiredMixin, View):
                     if not user.is_superuser or not user.is_active:
                         user.is_superuser = True
                         user.is_active = True
-                        messages.warning(request, "No puedes quitarte a ti mismo el rol de superusuario ni desactivarte.")
+                        messages.warning(request, _("You cannot remove your own superuser role or deactivate yourself."))
 
                 new_password = form.cleaned_data.get('new_password')
                 if new_password:
@@ -4341,7 +4365,7 @@ class AdminUserUpdateView(SuperuserRequiredMixin, View):
                         defaults={'currency': selected_currency}
                     )
 
-            messages.success(request, f"Datos del usuario '{user.username or user.email}' actualizados correctamente.")
+            messages.success(request, _("User '%(name)s' data updated successfully.") % {'name': user.username or user.email})
             return redirect('admin_user_detail', pk=user.pk)
 
         return render(request, self.template_name, {'form': form, 'target_user': target_user})

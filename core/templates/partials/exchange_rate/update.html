@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static i18n %}
 
 {% block content %}
 <div class="space-y-6 py-4 max-w-4xl mx-auto">
@@ -8,20 +8,20 @@
         <div class="space-y-1 text-center sm:text-left">
             <a href="{% url 'exchange_rate_list' %}" class="btn btn-ghost btn-sm rounded-xl gap-2 text-gray-400 hover:text-white border border-white/10 mb-1">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-                Exchange Rates
+                {% trans "Exchange Rates" %}
             </a>
-            <h1 class="text-3xl font-extrabold text-white tracking-wide">Update Exchange Rates</h1>
-            <p class="text-xs text-gray-400">Update foreign exchange rates relative to the Dollar (USD) and generate cross-currency pairs</p>
+            <h1 class="text-3xl font-extrabold text-white tracking-wide">{% trans "Update Exchange Rates" %}</h1>
+            <p class="text-xs text-gray-400">{% trans "Update foreign exchange rates relative to the Dollar (USD) and generate cross-currency pairs" %}</p>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap justify-center">
             <button type="button" id="btn-fetch-bcv" onclick="fetchBCVRates()" class="btn btn-sm btn-outline border-primary/40 text-primary hover:bg-primary/20 rounded-xl font-semibold gap-2 transition-all">
                 <svg id="bcv-spinner" class="w-4 h-4 hidden animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                 <svg id="bcv-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                Consultar BCV
+                {% trans "Fetch BCV" %}
             </button>
             <button type="button" onclick="loadActiveRates()" class="btn btn-sm btn-ghost border border-white/10 rounded-xl text-gray-300 hover:text-white font-medium">
-                Tasas Actuales
+                {% trans "Current Rates" %}
             </button>
         </div>
     </div>
@@ -48,31 +48,30 @@
             <!-- Date Section -->
             <div class="border-b border-white/10 pb-5">
                 <label for="date" class="label text-xs uppercase tracking-wider font-bold text-gray-300">
-                    Fecha de Vigencia / Effective Date
+                    {% trans "Effective Date" %}
                 </label>
                 <div class="max-w-xs">
                     <input type="date" name="date" id="date" value="{{default_date}}" required class="input input-bordered w-full rounded-2xl bg-base-100/50 text-white font-mono font-bold focus:border-primary">
                 </div>
-                <p class="text-[11px] text-gray-400 mt-1.5">Las tasas quedarán registradas con esta fecha para la conversión histórica de transacciones.</p>
+                <p class="text-[11px] text-gray-400 mt-1.5">{% trans "Rates will be saved with this date for historical transaction conversion." %}</p>
             </div>
 
             <!-- Tab Mode Selector -->
             <div>
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                     <label class="label text-xs uppercase tracking-wider font-bold text-gray-300 p-0">
-                        Tasas de Cambio / Exchange Rates
+                        {% trans "Exchange Rates" %}
                     </label>
                     <div class="tabs tabs-boxed bg-base-200/50 p-1 rounded-2xl border border-white/5">
-                        <a id="tab-usd" onclick="switchMode('usd')" class="tab tab-sm tab-active rounded-xl text-xs font-semibold">Vs Dólar (USD)</a>
-                        <a id="tab-bcv" onclick="switchMode('bcv')" class="tab tab-sm rounded-xl text-xs font-semibold">En Bolívares (Estilo BCV)</a>
+                        <a id="tab-usd" onclick="switchMode('usd')" class="tab tab-sm tab-active rounded-xl text-xs font-semibold">{% trans "Vs Dollar (USD)" %}</a>
+                        <a id="tab-bcv" onclick="switchMode('bcv')" class="tab tab-sm rounded-xl text-xs font-semibold">{% trans "In Bolívares (BCV Style)" %}</a>
                     </div>
                 </div>
 
                 <!-- MODE 1: RATES VS USD (Primary) -->
                 <div id="container-mode-usd" class="space-y-4">
                     <p class="text-xs text-gray-400 mb-3">
-                        Indica la tasa de cada moneda respecto al <b class="text-white">Dólar Estadounidense (1 USD)</b>.
-                        Todas las 42 combinaciones cruzadas de tasas se calcularán automáticamente.
+                        {% blocktrans %}Enter the rate for each currency relative to the <b class="text-white">US Dollar (1 USD)</b>. All 42 cross-currency rate pairs will be calculated automatically.{% endblocktrans %}
                     </p>
 
                     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -80,11 +79,11 @@
                         <div class="bg-base-200/40 p-4 rounded-2xl border border-white/5 space-y-2 opacity-80">
                             <div class="flex items-center justify-between">
                                 <span class="badge badge-primary font-bold">USD</span>
-                                <span class="text-xs text-gray-400 font-semibold">Base Currency</span>
+                                <span class="text-xs text-gray-400 font-semibold">{% trans "Base Currency" %}</span>
                             </div>
-                            <label class="text-xs text-gray-300 block font-medium">American Dollar</label>
+                            <label class="text-xs text-gray-300 block font-medium">{% trans "American Dollar" %}</label>
                             <input type="text" value="1.000000" disabled class="input input-bordered input-sm w-full rounded-xl bg-base-300/60 font-mono font-bold text-gray-400">
-                            <span class="text-[10px] text-gray-500 block">Moneda ancla (1 USD = 1 USD)</span>
+                            <span class="text-[10px] text-gray-500 block">{% trans "Anchor currency (1 USD = 1 USD)" %}</span>
                         </div>
 
                         <!-- VES -->
@@ -93,7 +92,7 @@
                                 <span class="badge badge-ghost font-bold border-white/10 text-white">VES</span>
                                 <span class="text-[11px] text-success font-mono font-semibold">Bs/USD</span>
                             </div>
-                            <label for="rate_VES" class="text-xs text-gray-300 block font-medium">Venezuelan Bolívar</label>
+                            <label for="rate_VES" class="text-xs text-gray-300 block font-medium">{% trans "Venezuelan Bolívar" %}</label>
                             <input type="number" step="0.000001" min="0.000001" name="rate_VES" id="rate_VES" value="{{active_rates.VES|default:'916.6477'}}" required class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white focus:border-primary" oninput="syncFromUSD()">
                             <span class="text-[10px] text-gray-400 block font-mono">1 USD = <span id="hint_ves_per_usd">{{active_rates.VES|default:'916.6477'}}</span> VES</span>
                         </div>
@@ -104,7 +103,7 @@
                                 <span class="badge badge-ghost font-bold border-white/10 text-white">EUR</span>
                                 <span class="text-[11px] text-info font-mono font-semibold">EUR/USD</span>
                             </div>
-                            <label for="rate_EUR" class="text-xs text-gray-300 block font-medium">Euro</label>
+                            <label for="rate_EUR" class="text-xs text-gray-300 block font-medium">{% trans "Euro" %}</label>
                             <input type="number" step="0.000001" min="0.000001" name="rate_EUR" id="rate_EUR" value="{{active_rates.EUR|default:'0.909926'}}" required class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white focus:border-primary" oninput="syncFromUSD()">
                             <span class="text-[10px] text-gray-400 block font-mono">1 USD = <span id="hint_eur_per_usd">{{active_rates.EUR|default:'0.909926'}}</span> EUR</span>
                         </div>
@@ -115,7 +114,7 @@
                                 <span class="badge badge-ghost font-bold border-white/10 text-white">USDT</span>
                                 <span class="text-[11px] text-warning font-mono font-semibold">USDT/USD</span>
                             </div>
-                            <label for="rate_USDT" class="text-xs text-gray-300 block font-medium">Tether USD (Paralelo)</label>
+                            <label for="rate_USDT" class="text-xs text-gray-300 block font-medium">{% trans "Tether USD (Parallel)" %}</label>
                             <input type="number" step="0.000001" min="0.000001" name="rate_USDT" id="rate_USDT" value="{{active_rates.USDT|default:'0.799221'}}" required class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white focus:border-primary" oninput="syncFromUSD()">
                             <span class="text-[10px] text-gray-400 block font-mono">1 USD = <span id="hint_usdt_per_usd">{{active_rates.USDT|default:'0.799221'}}</span> USDT</span>
                         </div>
@@ -126,7 +125,7 @@
                                 <span class="badge badge-ghost font-bold border-white/10 text-white">CNY</span>
                                 <span class="text-[11px] text-gray-400 font-mono font-semibold">CNY/USD</span>
                             </div>
-                            <label for="rate_CNY" class="text-xs text-gray-300 block font-medium">Chinese Yuan</label>
+                            <label for="rate_CNY" class="text-xs text-gray-300 block font-medium">{% trans "Chinese Yuan" %}</label>
                             <input type="number" step="0.000001" min="0.000001" name="rate_CNY" id="rate_CNY" value="{{active_rates.CNY|default:'6.665399'}}" required class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white focus:border-primary" oninput="syncFromUSD()">
                             <span class="text-[10px] text-gray-400 block font-mono">1 USD = <span id="hint_cny_per_usd">{{active_rates.CNY|default:'6.665399'}}</span> CNY</span>
                         </div>
@@ -137,7 +136,7 @@
                                 <span class="badge badge-ghost font-bold border-white/10 text-white">TRY</span>
                                 <span class="text-[11px] text-gray-400 font-mono font-semibold">TRY/USD</span>
                             </div>
-                            <label for="rate_TRY" class="text-xs text-gray-300 block font-medium">Turkish Lira</label>
+                            <label for="rate_TRY" class="text-xs text-gray-300 block font-medium">{% trans "Turkish Lira" %}</label>
                             <input type="number" step="0.000001" min="0.000001" name="rate_TRY" id="rate_TRY" value="{{active_rates.TRY|default:'50.337000'}}" required class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white focus:border-primary" oninput="syncFromUSD()">
                             <span class="text-[10px] text-gray-400 block font-mono">1 USD = <span id="hint_try_per_usd">{{active_rates.TRY|default:'50.337000'}}</span> TRY</span>
                         </div>
@@ -148,7 +147,7 @@
                                 <span class="badge badge-ghost font-bold border-white/10 text-white">RUB</span>
                                 <span class="text-[11px] text-gray-400 font-mono font-semibold">RUB/USD</span>
                             </div>
-                            <label for="rate_RUB" class="text-xs text-gray-300 block font-medium">Russian Ruble</label>
+                            <label for="rate_RUB" class="text-xs text-gray-300 block font-medium">{% trans "Russian Ruble" %}</label>
                             <input type="number" step="0.000001" min="0.000001" name="rate_RUB" id="rate_RUB" value="{{active_rates.RUB|default:'82.049198'}}" required class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white focus:border-primary" oninput="syncFromUSD()">
                             <span class="text-[10px] text-gray-400 block font-mono">1 USD = <span id="hint_rub_per_usd">{{active_rates.RUB|default:'82.049198'}}</span> RUB</span>
                         </div>
@@ -158,45 +157,44 @@
                 <!-- MODE 2: RATES IN BOLIVARES (BCV style as in update_exchange_rate.py) -->
                 <div id="container-mode-bcv" class="space-y-4 hidden">
                     <p class="text-xs text-gray-400 mb-3">
-                        Introduce el valor de cada moneda en <b class="text-white">Bolívares (VES)</b> como las publica el BCV o el mercado paralelo.
-                        Se convertirán automáticamente a tasas relativas al Dólar.
+                        {% blocktrans %}Enter the value of each currency in <b class="text-white">Bolívares (VES)</b> as published by the BCV or parallel market. They will be converted automatically to rates relative to the Dollar.{% endblocktrans %}
                     </p>
 
                     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div class="bg-base-200/40 p-4 rounded-2xl border border-white/5 space-y-2">
-                            <span class="badge badge-primary font-bold">Dólar Oficial (USD)</span>
-                            <label class="text-xs text-gray-300 block">Bs. por Dólar</label>
-                            <input type="number" step="0.000001" min="0.000001" id="bcv_dolar" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="Ej: 916.6477" oninput="syncFromBCV()">
+                            <span class="badge badge-primary font-bold">{% trans "Official Dollar (USD)" %}</span>
+                            <label class="text-xs text-gray-300 block">{% trans "Bs. per Dollar" %}</label>
+                            <input type="number" step="0.000001" min="0.000001" id="bcv_dolar" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="{% trans 'e.g.: 916.6477' %}" oninput="syncFromBCV()">
                         </div>
 
                         <div class="bg-base-200/40 p-4 rounded-2xl border border-white/5 space-y-2">
-                            <span class="badge badge-ghost font-bold border-white/10 text-white">Euro Oficial (EUR)</span>
-                            <label class="text-xs text-gray-300 block">Bs. por Euro</label>
-                            <input type="number" step="0.000001" min="0.000001" id="bcv_euro" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="Ej: 1007.3866" oninput="syncFromBCV()">
+                            <span class="badge badge-ghost font-bold border-white/10 text-white">{% trans "Official Euro (EUR)" %}</span>
+                            <label class="text-xs text-gray-300 block">{% trans "Bs. per Euro" %}</label>
+                            <input type="number" step="0.000001" min="0.000001" id="bcv_euro" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="{% trans 'e.g.: 1007.3866' %}" oninput="syncFromBCV()">
                         </div>
 
                         <div class="bg-base-200/40 p-4 rounded-2xl border border-white/5 space-y-2">
-                            <span class="badge badge-warning font-bold">Dólar Paralelo / USDT</span>
-                            <label class="text-xs text-gray-300 block">Bs. por USDT / Paralelo</label>
-                            <input type="number" step="0.000001" min="0.000001" id="bcv_paralelo" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="Ej: 1146.95" oninput="syncFromBCV()">
+                            <span class="badge badge-warning font-bold">{% trans "Parallel Dollar / USDT" %}</span>
+                            <label class="text-xs text-gray-300 block">{% trans "Bs. per USDT / Parallel" %}</label>
+                            <input type="number" step="0.000001" min="0.000001" id="bcv_paralelo" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="{% trans 'e.g.: 1146.95' %}" oninput="syncFromBCV()">
                         </div>
 
                         <div class="bg-base-200/40 p-4 rounded-2xl border border-white/5 space-y-2">
-                            <span class="badge badge-ghost font-bold border-white/10 text-white">Yuan (CNY)</span>
-                            <label class="text-xs text-gray-300 block">Bs. por Yuan</label>
-                            <input type="number" step="0.000001" min="0.000001" id="bcv_yuan" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="Ej: 137.5233" oninput="syncFromBCV()">
+                            <span class="badge badge-ghost font-bold border-white/10 text-white">{% trans "Yuan (CNY)" %}</span>
+                            <label class="text-xs text-gray-300 block">{% trans "Bs. per Yuan" %}</label>
+                            <input type="number" step="0.000001" min="0.000001" id="bcv_yuan" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="{% trans 'e.g.: 137.5233' %}" oninput="syncFromBCV()">
                         </div>
 
                         <div class="bg-base-200/40 p-4 rounded-2xl border border-white/5 space-y-2">
-                            <span class="badge badge-ghost font-bold border-white/10 text-white">Lira (TRY)</span>
-                            <label class="text-xs text-gray-300 block">Bs. por Lira</label>
-                            <input type="number" step="0.000001" min="0.000001" id="bcv_lira" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="Ej: 18.2102" oninput="syncFromBCV()">
+                            <span class="badge badge-ghost font-bold border-white/10 text-white">{% trans "Lira (TRY)" %}</span>
+                            <label class="text-xs text-gray-300 block">{% trans "Bs. per Lira" %}</label>
+                            <input type="number" step="0.000001" min="0.000001" id="bcv_lira" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="{% trans 'e.g.: 18.2102' %}" oninput="syncFromBCV()">
                         </div>
 
                         <div class="bg-base-200/40 p-4 rounded-2xl border border-white/5 space-y-2">
-                            <span class="badge badge-ghost font-bold border-white/10 text-white">Rublo (RUB)</span>
-                            <label class="text-xs text-gray-300 block">Bs. por Rublo</label>
-                            <input type="number" step="0.000001" min="0.000001" id="bcv_rublo" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="Ej: 11.1719" oninput="syncFromBCV()">
+                            <span class="badge badge-ghost font-bold border-white/10 text-white">{% trans "Ruble (RUB)" %}</span>
+                            <label class="text-xs text-gray-300 block">{% trans "Bs. per Ruble" %}</label>
+                            <input type="number" step="0.000001" min="0.000001" id="bcv_rublo" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 font-mono font-bold text-white" placeholder="{% trans 'e.g.: 11.1719' %}" oninput="syncFromBCV()">
                         </div>
                     </div>
                 </div>
@@ -207,8 +205,8 @@
                 <label class="cursor-pointer label justify-start gap-3 p-0">
                     <input type="checkbox" name="reconcile" id="reconcile" checked class="checkbox checkbox-primary checkbox-sm rounded-lg">
                     <div>
-                        <span class="text-xs font-bold text-white block">Conciliación automática de saldos (Automatic Reconciliation)</span>
-                        <span class="text-[11px] text-gray-400 block">Genera movimientos por diferencial cambiario en cuentas de usuarios si el saldo total en moneda principal cambia, tal como en el comando <code class="text-primary font-mono">update_exchange_rate.py</code>.</span>
+                        <span class="text-xs font-bold text-white block">{% trans "Automatic Balance Reconciliation" %}</span>
+                        <span class="text-[11px] text-gray-400 block">{% blocktrans %}Generates exchange rate differential movements in user accounts if the total main-currency balance changes, just like <code class="text-primary font-mono">update_exchange_rate.py</code>.{% endblocktrans %}</span>
                     </div>
                 </label>
             </div>
@@ -216,9 +214,9 @@
 
         <!-- Form Actions -->
         <div class="flex items-center justify-end gap-3">
-            <a href="{% url 'exchange_rate_list' %}" class="btn btn-ghost rounded-xl">Cancelar</a>
+            <a href="{% url 'exchange_rate_list' %}" class="btn btn-ghost rounded-xl">{% trans "Cancel" %}</a>
             <button type="submit" class="btn btn-primary rounded-xl px-8 font-bold shadow-lg shadow-primary/20">
-                Guardar y Actualizar Tasas
+                {% trans "Save & Update Rates" %}
             </button>
         </div>
     </form>
@@ -232,6 +230,19 @@
         CNY: parseFloat("{{active_rates.CNY|default:'6.665399'}}"),
         TRY: parseFloat("{{active_rates.TRY|default:'50.337000'}}"),
         RUB: parseFloat("{{active_rates.RUB|default:'82.049198'}}")
+    };
+
+    {% trans 'Official BCV rates fetched successfully (Effective date: {date}). You can adjust the parallel dollar (USDT) before saving.' as i18n_upd_ok %}
+    {% trans 'Today' as i18n_upd_today %}
+    {% trans 'Could not fetch BCV data: {err}. You can enter the rates manually.' as i18n_upd_err %}
+    {% trans 'Unknown error' as i18n_upd_unknown %}
+    {% trans 'Error connecting to service:' as i18n_upd_conn %}
+    const I18N_UPD = {
+        bcvSuccessTpl: "{{ i18n_upd_ok|escapejs }}",
+        today: "{{ i18n_upd_today|escapejs }}",
+        bcvErrorTpl: "{{ i18n_upd_err|escapejs }}",
+        unknownErr: "{{ i18n_upd_unknown|escapejs }}",
+        connErr: "{{ i18n_upd_conn|escapejs }}"
     };
 
     function switchMode(mode) {
@@ -377,16 +388,16 @@
                 syncBCVFromUSDInputs();
 
                 alertBox.className = "alert alert-success rounded-2xl border border-success/30 text-xs";
-                alertMsg.innerText = `Tasas oficiales del BCV obtenidas exitosamente (Fecha de vigencia: ${data.date || 'Hoy'}). Puedes ajustar el dólar paralelo (USDT) antes de guardar.`;
+                alertMsg.innerText = I18N_UPD.bcvSuccessTpl.replace('{date}', data.date || I18N_UPD.today);
                 alertBox.classList.remove('hidden');
             } else {
                 alertBox.className = "alert alert-warning rounded-2xl border border-warning/30 text-xs";
-                alertMsg.innerText = `No se pudo obtener información del BCV: ${data.error || 'Error desconocido'}. Puedes ingresar las tasas manualmente.`;
+                alertMsg.innerText = I18N_UPD.bcvErrorTpl.replace('{err}', data.error || I18N_UPD.unknownErr);
                 alertBox.classList.remove('hidden');
             }
         } catch (e) {
             alertBox.className = "alert alert-error rounded-2xl border border-error/30 text-xs";
-            alertMsg.innerText = `Error al conectar con el servicio: ${e.message}`;
+            alertMsg.innerText = `${I18N_UPD.connErr} ${e.message}`;
             alertBox.classList.remove('hidden');
         } finally {
             spinner.classList.add('hidden');

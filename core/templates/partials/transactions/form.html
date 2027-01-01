@@ -1,22 +1,21 @@
-{% load widget_tweaks %}
-{% load static %}
+{% load widget_tweaks static i18n %}
  
 <div class="max-w-4xl mx-auto space-y-6">
     <div class="flex items-center justify-between">
         <a href="{% url 'transactions_list' pk=account.pk %}" class="btn btn-ghost btn-sm rounded-xl gap-2 text-gray-400 hover:text-white border border-white/10">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-            Go back
+            {% trans "Go back" %}
         </a>
         <div class="text-center">
             {% if edit %}
-            <h1 class="text-2xl font-bold text-white">Update Transaction</h1>
+            <h1 class="text-2xl font-bold text-white">{% trans "Update Transaction" %}</h1>
             <p class="text-xs text-gray-400 font-mono mt-0.5">{{form.instance.description|default:form.instance.pk}}</p>
             {% else %}
-            <h1 class="text-2xl font-bold text-white">Make a New Transaction</h1>
+            <h1 class="text-2xl font-bold text-white">{% trans "Make a New Transaction" %}</h1>
             {% endif %}
         </div>
         <div class="text-right">
-            <span class="text-xs text-gray-400 block">Current Balance</span>
+            <span class="text-xs text-gray-400 block">{% trans "Current Balance" %}</span>
             <span class="text-lg font-bold text-success font-mono">{{account.currency.code}} <span id="current_balance">{{account.current_balance}}</span></span>
         </div>
     </div>
@@ -34,7 +33,7 @@
             <div role="alert" class="alert alert-error rounded-2xl shadow-lg border border-error/30 text-sm">
                 <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 <div>
-                    <h3 class="font-bold">Form Submission Error</h3>
+                    <h3 class="font-bold">{% trans "Form Submission Error" %}</h3>
                     {% for error in form.non_field_errors %}
                     <p class="text-xs">{{ error }}</p>
                     {% endfor %}
@@ -43,7 +42,7 @@
             {% endif %}
             
             <div class="form-control w-full">
-                <label for="id_description" class="label text-sm font-semibold text-gray-300">Description</label>
+                <label for="id_description" class="label text-sm font-semibold text-gray-300">{% trans "Description" %}</label>
                 {% render_field form.description class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary focus:outline-none" %}
                 {% if form.description.errors %}
                 <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
@@ -55,7 +54,7 @@
 
             <div class="grid md:grid-cols-2 gap-4">
                 <div class="form-control w-full">
-                    <label for="id_date" class="label text-sm font-semibold text-gray-300">Date</label>
+                    <label for="id_date" class="label text-sm font-semibold text-gray-300">{% trans "Date" %}</label>
                     {% render_field form.date class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" type="datetime-local" %}
                     {% if form.date.errors %}
                     <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
@@ -64,7 +63,7 @@
                     {% endif %}
                 </div>
                 <div class="form-control w-full">
-                    <label for="id_reference" class="label text-sm font-semibold text-gray-300">Reference (if traceable)</label>
+                    <label for="id_reference" class="label text-sm font-semibold text-gray-300">{% trans "Reference (if traceable)" %}</label>
                     {% render_field form.reference class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" %}
                     {% if form.reference.errors %}
                     <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
@@ -76,7 +75,7 @@
 
             <div class="grid md:grid-cols-3 gap-4">
                 <div class="form-control w-full">
-                    <label for="id_transaction_type" class="label text-sm font-semibold text-gray-300">Transaction Type</label>
+                    <label for="id_transaction_type" class="label text-sm font-semibold text-gray-300">{% trans "Transaction Type" %}</label>
                     {% render_field form.transaction_type class+="select select-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" hx-select="#id_subtract_from_tag" hx-target="#id_subtract_from_tag" hx-swap="outerHTML" hx-get="" hx-trigger="change" %}
                     {% if form.transaction_type.errors %}
                     <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
@@ -86,10 +85,10 @@
                 </div>
 
                 <div class="form-control w-full">
-                    <label for="id_amount" class="label text-sm font-semibold text-gray-300">Amount ({{account.currency.code}})</label>
+                    <label for="id_amount" class="label text-sm font-semibold text-gray-300">{% trans "Amount" %} ({{account.currency.code}})</label>
                     {% render_field form.amount required="required" class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" min="0.01" step="0.01" placeholder="0.00" %}
                     <span class="text-xs text-gray-400 mt-1 flex justify-between">
-                        <span>Final Balance:</span>
+                        <span>{% trans "Final Balance" %}:</span>
                         <b class="text-error font-mono">{{account.currency.code}} <span id="final_balance">{{account.current_balance}}</span></b>
                     </span>
                     {% if form.amount.errors %}
@@ -101,7 +100,7 @@
 
                 {% if not form.instance.account %}
                 <div class="form-control w-full">
-                    <label for="id_operate_on_tag" class="label text-sm font-semibold text-gray-300">Operate on Tag</label>            
+                    <label for="id_operate_on_tag" class="label text-sm font-semibold text-gray-300">{% trans "Operate on Tag" %}</label>            
                     {% render_field form.tag class+="select select-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" %}
                     {% if form.tag.errors %}
                     <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
@@ -115,22 +114,22 @@
             <div class="grid md:grid-cols-3 gap-4 pt-2">
                 <div class="form-control flex items-center justify-center p-3 rounded-2xl bg-base-100/30 border border-white/5">
                     <label class="label cursor-pointer flex gap-3 items-center">
-                        <span class="label-text text-sm font-medium text-gray-300">On Hold</span>
+                        <span class="label-text text-sm font-medium text-gray-300">{% trans "On Hold" %}</span>
                         {% render_field form.hold type="checkbox" class+="checkbox checkbox-primary rounded-lg" %}
                     </label>
                 </div>
 
                 {% if not form.instance.account %}
                 <div class="form-control flex items-center justify-center p-3 rounded-2xl bg-base-100/30 border border-white/5">
-                    <label class="label cursor-pointer flex gap-3 items-center" title="Internal operations are not visible to the general income/expenses reports.">
-                        <span class="label-text text-sm font-medium text-gray-300">Internal Operation</span>
+                    <label class="label cursor-pointer flex gap-3 items-center" title="{% trans 'Internal operations are not visible to the general income/expenses reports.' %}">
+                        <span class="label-text text-sm font-medium text-gray-300">{% trans "Internal Operation" %}</span>
                         {% render_field form.internal type="checkbox" class+="checkbox checkbox-primary rounded-lg" %}
                     </label>
                 </div>
                 {% endif %}
 
                 <div class="form-control w-full">
-                    <label for="id_voucher" class="label text-xs font-semibold text-gray-400">Voucher (PDF, JPG, PNG)</label>
+                    <label for="id_voucher" class="label text-xs font-semibold text-gray-400">{% trans "Voucher (PDF, JPG, PNG)" %}</label>
                     {% render_field form.voucher type="file" class+="file-input file-input-bordered file-input-sm w-full rounded-xl" accept=".pdf, .jpg, .png" %}
                     {% if form.voucher.errors %}
                     <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
@@ -142,7 +141,7 @@
 
             <div class="pt-4 flex justify-end">
                 <button type="submit" class="btn btn-primary rounded-xl px-8 shadow-lg shadow-primary/25 hover:shadow-primary/40 font-semibold">
-                    {% if edit %}Update{% else %}Register{% endif %} Transaction
+                    {% if edit %}{% trans "Update Transaction" %}{% else %}{% trans "Register Transaction" %}{% endif %}
                 </button>
             </div>
         </form>

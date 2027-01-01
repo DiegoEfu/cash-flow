@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load i18n %}
 
 {% block content %}
 <div class="space-y-6 py-4">
@@ -10,23 +11,23 @@
       </div>
       <div class="space-y-0.5">
         <div class="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
-          <h1 class="text-2xl font-extrabold text-white">{{target_user.get_full_name|default:target_user.username|default:'Sin nombre'}}</h1>
-          {% if target_user.is_active %}<span class="badge badge-xs badge-success">Activo</span>{% else %}<span class="badge badge-xs badge-error">Inactivo</span>{% endif %}
-          {% if target_user.is_superuser %}<span class="badge badge-xs badge-warning">Superuser</span>{% elif target_user.is_staff %}<span class="badge badge-xs badge-info">Staff</span>{% endif %}
+          <h1 class="text-2xl font-extrabold text-white">{% if target_user.get_full_name %}{{target_user.get_full_name}}{% elif target_user.username %}{{target_user.username}}{% else %}{% trans "No name" %}{% endif %}</h1>
+          {% if target_user.is_active %}<span class="badge badge-xs badge-success">{% trans "Active" %}</span>{% else %}<span class="badge badge-xs badge-error">{% trans "Inactive" %}</span>{% endif %}
+          {% if target_user.is_superuser %}<span class="badge badge-xs badge-warning">{% trans "Superuser" %}</span>{% elif target_user.is_staff %}<span class="badge badge-xs badge-info">{% trans "Staff" %}</span>{% endif %}
         </div>
         <p class="text-xs text-gray-400 font-mono">
-          @{{target_user.username|default:'(sin username)'}} · {{target_user.email|default:'Sin correo'}} · Moneda: {{main_currency.code|default:'Sin definir'}}
+          @{% if target_user.username %}{{target_user.username}}{% else %}{% trans "(no username)" %}{% endif %} · {% if target_user.email %}{{target_user.email}}{% else %}{% trans "No email" %}{% endif %} · {% trans "Currency" %}: {% if main_currency %}{{main_currency.code}}{% else %}{% trans "Not set" %}{% endif %}
         </p>
         <p class="text-[10px] text-gray-500">
-          Registro: {{target_user.date_joined|date:"Y-m-d H:i"}} · Último acceso: {% if target_user.last_login %}{{target_user.last_login|date:"Y-m-d H:i"}}{% else %}Nunca{% endif %}
+          {% trans "Joined" %}: {{target_user.date_joined|date:"Y-m-d H:i"}} · {% trans "Last login" %}: {% if target_user.last_login %}{{target_user.last_login|date:"Y-m-d H:i"}}{% else %}{% trans "Never" %}{% endif %}
         </p>
       </div>
     </div>
 
     <div class="flex items-center gap-2">
-      <a href="{% url 'admin_user_list' %}" class="btn btn-sm btn-ghost border border-white/10 rounded-xl">← Usuarios</a>
+      <a href="{% url 'admin_user_list' %}" class="btn btn-sm btn-ghost border border-white/10 rounded-xl">← {% trans "Users" %}</a>
       <a href="{% url 'admin_user_update' pk=target_user.pk %}" class="btn btn-sm btn-primary rounded-xl px-5 font-semibold shadow-lg shadow-primary/20">
-        Editar Datos / Contraseña
+        {% trans "Edit Data / Password" %}
       </a>
     </div>
   </div>
@@ -44,39 +45,39 @@
   <!-- Main Indicators -->
   <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
     <div class="card glass-card rounded-2xl p-4 border border-white/10">
-      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Balance Total</span>
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Total Balance" %}</span>
       <p class="text-lg font-extrabold text-white font-mono mt-1">
         {% if total_balance_mc is not None %}{{main_currency.code}} {{total_balance_mc|floatformat:2}}{% else %}-{% endif %}
       </p>
     </div>
     <div class="card glass-card rounded-2xl p-4 border border-white/10">
-      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Asignado a Tags</span>
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Assigned to Tags" %}</span>
       <p class="text-lg font-extrabold text-success font-mono mt-1">
         {% if total_assigned_mc is not None %}{{main_currency.code}} {{total_assigned_mc|floatformat:2}}{% else %}-{% endif %}
       </p>
     </div>
     <div class="card glass-card rounded-2xl p-4 border border-white/10">
-      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Disponible</span>
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Available" %}</span>
       <p class="text-lg font-extrabold text-warning font-mono mt-1">
         {% if total_available_mc is not None %}{{main_currency.code}} {{total_available_mc|floatformat:2}}{% else %}-{% endif %}
       </p>
     </div>
     <div class="card glass-card rounded-2xl p-4 border border-white/10">
-      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Flujo Mes Actual</span>
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Current Month Flow" %}</span>
       <p class="text-lg font-extrabold font-mono mt-1 {% if month_cash_flow >= 0 %}text-success{% else %}text-error{% endif %}">
         {% if main_currency %}{% if month_cash_flow > 0 %}+{% endif %}{{main_currency.code}} {{month_cash_flow|floatformat:2}}{% else %}-{% endif %}
       </p>
       <span class="text-[10px] text-gray-400 font-mono">+{{month_income|floatformat:2}} / -{{month_expense|floatformat:2}}</span>
     </div>
     <div class="card glass-card rounded-2xl p-4 border border-white/10">
-      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Prom. Gasto Ext.</span>
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Avg. Ext. Expense" %}</span>
       <p class="text-lg font-extrabold text-error font-mono mt-1">
         {% if main_currency %}{{main_currency.code}} {{avg_monthly_ext_exp|floatformat:2}}{% else %}-{% endif %}
       </p>
-      <span class="text-[10px] text-gray-400">{% if runway_months is not None %}Runway: <b class="text-info">{{runway_months}}m</b>{% else %}Sin gastos ext.{% endif %}</span>
+      <span class="text-[10px] text-gray-400">{% if runway_months is not None %}{% trans "Runway" %}: <b class="text-info">{{runway_months}}m</b>{% else %}{% trans "No ext. expenses" %}{% endif %}</span>
     </div>
     <div class="card glass-card rounded-2xl p-4 border border-white/10">
-      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Transacciones</span>
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{% trans "Transactions" %}</span>
       <p class="text-lg font-extrabold text-white font-mono mt-1">{{total_txs_count}}</p>
     </div>
   </div>
@@ -84,17 +85,17 @@
   <!-- Liquidity by Currency -->
   {% if liquidity_rows %}
   <div class="card glass-card rounded-3xl p-5 border border-white/10 space-y-3">
-    <h2 class="text-sm font-bold text-white uppercase tracking-wide">Liquidez por Moneda (cuentas visibles)</h2>
+    <h2 class="text-sm font-bold text-white uppercase tracking-wide">{% trans "Liquidity by Currency (visible accounts)" %}</h2>
     <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
       {% for row in liquidity_rows %}
       <div class="bg-base-200/40 rounded-2xl p-3 border border-white/5 space-y-1">
         <div class="flex items-center justify-between">
           <span class="badge badge-sm badge-primary font-bold">{{row.currency.code}}</span>
-          <span class="text-[10px] text-gray-400 font-sans">{{row.accounts}} cta(s) · {{row.share_pct}}%</span>
+          <span class="text-[10px] text-gray-400 font-sans">{{row.accounts}} {% trans "acct(s)" %} · {{row.share_pct}}%</span>
         </div>
         <p class="text-base font-extrabold text-white">{{row.currency.code}} {{row.total_native|floatformat:2}}</p>
         {% if row.eq_mc is not None %}
-        <p class="text-[11px] text-success">Eq. {{main_currency.code}} {{row.eq_mc|floatformat:2}}</p>
+        <p class="text-[11px] text-success">{% trans "Eq." %} {{main_currency.code}} {{row.eq_mc|floatformat:2}}</p>
         {% endif %}
       </div>
       {% endfor %}
@@ -104,19 +105,19 @@
 
   <!-- Accounts Table -->
   <div class="card glass-card rounded-3xl p-5 border border-white/10 space-y-3">
-    <h2 class="text-sm font-bold text-white uppercase tracking-wide">Cuentas ({{account_rows|length}})</h2>
+    <h2 class="text-sm font-bold text-white uppercase tracking-wide">{% trans "Accounts" %} ({{account_rows|length}})</h2>
     <div class="overflow-x-auto">
       <table class="table table-xs w-full text-center font-mono">
         <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
           <tr>
-            <th class="text-left">Cuenta</th>
-            <th>Estado</th>
-            <th>Moneda</th>
-            <th class="text-right">Balance Nativo</th>
-            <th class="text-right">Eq. {{main_currency.code|default:'MC'}}</th>
-            <th class="text-right">Asignado</th>
-            <th class="text-right">Disponible</th>
-            <th>Txs</th>
+            <th class="text-left">{% trans "Account" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th>{% trans "Currency" %}</th>
+            <th class="text-right">{% trans "Native Balance" %}</th>
+            <th class="text-right">{% trans "Eq." %} {{main_currency.code|default:'MC'}}</th>
+            <th class="text-right">{% trans "Assigned" %}</th>
+            <th class="text-right">{% trans "Available" %}</th>
+            <th>{% trans "Txs" %}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-white/5 text-xs">
@@ -124,7 +125,7 @@
           <tr class="hover:bg-base-100/30 {% if not row.account.visible %}opacity-60{% endif %}">
             <td class="text-left font-bold text-white font-sans">{{row.account.name}}</td>
             <td>
-              {% if row.account.visible %}<span class="badge badge-xs badge-success font-sans">Visible</span>{% else %}<span class="badge badge-xs badge-ghost font-sans">Oculta</span>{% endif %}
+              {% if row.account.visible %}<span class="badge badge-xs badge-success font-sans">{% trans "Visible" %}</span>{% else %}<span class="badge badge-xs badge-ghost font-sans">{% trans "Hidden" %}</span>{% endif %}
             </td>
             <td><span class="badge badge-xs badge-ghost border-white/10">{{row.account.currency.code}}</span></td>
             <td class="text-right text-white font-bold">{{row.account.current_balance|floatformat:2}}</td>
@@ -134,7 +135,7 @@
             <td class="text-gray-400">{{row.tx_count}}</td>
           </tr>
           {% empty %}
-          <tr><td colspan="8" class="text-center py-4 text-gray-400 font-sans">Este usuario no tiene cuentas registradas.</td></tr>
+          <tr><td colspan="8" class="text-center py-4 text-gray-400 font-sans">{% trans "This user has no registered accounts." %}</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -143,16 +144,16 @@
 
   <!-- Tags Table -->
   <div class="card glass-card rounded-3xl p-5 border border-white/10 space-y-3">
-    <h2 class="text-sm font-bold text-white uppercase tracking-wide">Tags ({{tag_rows|length}})</h2>
+    <h2 class="text-sm font-bold text-white uppercase tracking-wide">{% trans "Tags" %} ({{tag_rows|length}})</h2>
     <div class="overflow-x-auto">
       <table class="table table-xs w-full text-center font-mono">
         <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
           <tr>
-            <th class="text-left">Etiqueta</th>
-            <th class="text-right">Meta Mensual</th>
-            <th class="text-right">Asignado ({{main_currency.code|default:'MC'}})</th>
-            <th class="text-right">Gastado Mes</th>
-            <th class="text-left">Distribución</th>
+            <th class="text-left">{% trans "Tag" %}</th>
+            <th class="text-right">{% trans "Monthly Goal" %}</th>
+            <th class="text-right">{% trans "Assigned" %} ({{main_currency.code|default:'MC'}})</th>
+            <th class="text-right">{% trans "Spent This Month" %}</th>
+            <th class="text-left">{% trans "Distribution" %}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-white/5 text-xs">
@@ -169,13 +170,13 @@
                   {{d.account.name}}: <b class="text-success ml-1">{{d.account.currency.code}} {{d.amount}}</b>
                 </span>
                 {% empty %}
-                <span class="text-[10px] text-gray-500 italic font-sans">Sin fondos asignados</span>
+                <span class="text-[10px] text-gray-500 italic font-sans">{% trans "No assigned funds" %}</span>
                 {% endfor %}
               </div>
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="5" class="text-center py-4 text-gray-400 font-sans">Este usuario no tiene etiquetas registradas.</td></tr>
+          <tr><td colspan="5" class="text-center py-4 text-gray-400 font-sans">{% trans "This user has no registered tags." %}</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -184,24 +185,24 @@
 
   <!-- Recent Transactions -->
   <div class="card glass-card rounded-3xl p-5 border border-white/10 space-y-3">
-    <h2 class="text-sm font-bold text-white uppercase tracking-wide">Últimas 15 Transacciones</h2>
+    <h2 class="text-sm font-bold text-white uppercase tracking-wide">{% trans "Last 15 Transactions" %}</h2>
     <div class="overflow-x-auto">
       <table class="table table-xs w-full text-center font-mono">
         <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
           <tr>
-            <th>Fecha</th>
-            <th class="text-left">Cuenta</th>
-            <th class="text-left">Descripción</th>
-            <th>Tag</th>
-            <th>Tipo</th>
-            <th class="text-right">Monto</th>
+            <th>{% trans "Date" %}</th>
+            <th class="text-left">{% trans "Account" %}</th>
+            <th class="text-left">{% trans "Description" %}</th>
+            <th>{% trans "Tag" %}</th>
+            <th>{% trans "Type" %}</th>
+            <th class="text-right">{% trans "Amount" %}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-white/5 text-xs">
           {% for tx in recent_txs %}
           <tr class="hover:bg-base-100/30">
             <td class="whitespace-nowrap text-gray-400">{{tx.date|date:"Y-m-d H:i"}}</td>
-            <td class="text-left text-primary font-sans font-semibold">{{tx.from_account.name|default:'(Sin cuenta)'}}</td>
+            <td class="text-left text-primary font-sans font-semibold">{% if tx.from_account %}{{tx.from_account.name}}{% else %}{% trans "(No account)" %}{% endif %}</td>
             <td class="text-left text-white font-sans max-w-[240px] truncate">{{tx.description|default:'-'}}</td>
             <td>{% if tx.tag %}<span class="badge badge-xs badge-ghost font-sans">{{tx.tag.name}}</span>{% else %}-{% endif %}</td>
             <td>
@@ -214,7 +215,7 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="6" class="text-center py-4 text-gray-400 font-sans">Sin transacciones registradas.</td></tr>
+          <tr><td colspan="6" class="text-center py-4 text-gray-400 font-sans">{% trans "No transactions registered." %}</td></tr>
           {% endfor %}
         </tbody>
       </table>

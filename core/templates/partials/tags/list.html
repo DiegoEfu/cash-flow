@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load widget_tweaks %}
+{% load widget_tweaks i18n %}
 
 {% block content %}
 <div class="space-y-6 py-4">
@@ -8,19 +8,19 @@
         <div class="space-y-1 text-center sm:text-left">
             <a href="{% url 'welcome_view' %}" class="btn btn-ghost btn-sm rounded-xl gap-2 text-gray-400 hover:text-white border border-white/10 mb-1">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-                Dashboard
+                {% trans "Dashboard" %}
             </a>
-            <h1 class="text-3xl font-extrabold text-white tracking-wide">Financial Tags</h1>
-            <p class="text-xs text-gray-400">Assign & categorize funds across accounts for detailed analysis</p>
+            <h1 class="text-3xl font-extrabold text-white tracking-wide">{% trans "Financial Tags" %}</h1>
+            <p class="text-xs text-gray-400">{% trans "Assign & categorize funds across accounts for detailed analysis" %}</p>
         </div>
         <div class="flex items-center gap-3 flex-wrap justify-center">
             <a href="{% url 'tag_cash_flow_report' %}" class="btn btn-outline border-info/40 text-info hover:bg-info/20 rounded-xl px-4 font-semibold gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                Cash Flow Report
+                {% trans "Cash Flow Report" %}
             </a>
             <a hx-get="{% url 'tag_creation' %}" hx-target="main" class="btn btn-primary rounded-xl px-5 shadow-lg shadow-primary/25 hover:shadow-primary/40 font-semibold gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                New Tag
+                {% trans "New Tag" %}
             </a>
         </div>
     </div>
@@ -41,12 +41,12 @@
           <input type="checkbox" />
           <div class="collapse-title text-sm font-bold text-white flex items-center gap-2">
             <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
-            Filter Tags
+            {% trans "Filter Tags" %}
           </div>
           <div class="collapse-content pt-2">
               <form hx-get="{% url 'tag_list' %}" hx-select="#items" hx-target="#items" hx-swap="outerHTML" hx-indicator="#loading-bars" hx-trigger="submit, change, keyup delay:1s">
                 <div>
-                  <label for="id_name__icontains" class="label text-[10px] font-semibold text-gray-400">Name contains</label>
+                  <label for="id_name__icontains" class="label text-[10px] font-semibold text-gray-400">{% trans "Name contains" %}</label>
                   {% render_field filter.form.name__icontains class+="input input-bordered input-sm w-full rounded-xl bg-base-100/50" %}
                 </div>
                 <input type="submit" hidden>
@@ -58,11 +58,11 @@
           <input type="checkbox" />
           <div class="collapse-title text-sm font-bold text-white flex items-center gap-2">
             <svg class="w-4 h-4 text-warning" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-            Export & PDF Reports
+            {% trans "Export & PDF Reports" %}
           </div>
           <div class="collapse-content pt-2 flex flex-wrap items-center gap-2">
-            <a href="{% url 'tag_report' %}" target="_blank" class="btn btn-sm btn-primary rounded-xl font-medium">Money Distribution PDF</a>
-            <a href="{% url 'tag_cash_flow_report' %}" class="btn btn-sm btn-outline border-info/40 text-info hover:bg-info/20 rounded-xl font-medium">Interactive Cash Flow Report</a>
+            <a href="{% url 'tag_report' %}" target="_blank" class="btn btn-sm btn-primary rounded-xl font-medium">{% trans "Money Distribution PDF" %}</a>
+            <a href="{% url 'tag_cash_flow_report' %}" class="btn btn-sm btn-outline border-info/40 text-info hover:bg-info/20 rounded-xl font-medium">{% trans "Interactive Cash Flow Report" %}</a>
           </div>
         </div>
     </div>
@@ -71,19 +71,19 @@
     <div class="card glass-card rounded-3xl p-6 shadow-xl border border-white/10">
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-center text-center">
             <div class="space-y-1">
-                <span class="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">Total Balance</span>
+                <span class="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">{% trans "Total Balance" %}</span>
                 <p class="text-xl font-extrabold text-white font-mono">{{request.user.main_currency}} {{current_balance|default:'0.00'}}</p>
             </div>
             <div class="space-y-1 border-t sm:border-t-0 sm:border-x border-white/10 pt-2 sm:pt-0">
-                <span class="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">Money Assigned</span>
+                <span class="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">{% trans "Money Assigned" %}</span>
                 <p class="text-xl font-extrabold text-success font-mono">{{request.user.main_currency}} {{assigned_balance|default:'0.00'}}</p>
             </div>
             <div class="space-y-1 border-t sm:border-t-0 sm:border-r border-white/10 pt-2 sm:pt-0">
-                <span class="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">Money Not Assigned</span>
+                <span class="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">{% trans "Money Not Assigned" %}</span>
                 <p class="text-xl font-extrabold text-warning font-mono">{{request.user.main_currency}} {{not_assigned_balance|default:'0.00'}}</p>
             </div>
             <div class="pt-2 sm:pt-0">
-                <label for="modal_accounts" class="btn btn-xs btn-outline border-white/10 rounded-xl">View Accounts breakdown</label>
+                <label for="modal_accounts" class="btn btn-xs btn-outline border-white/10 rounded-xl">{% trans "View Accounts breakdown" %}</label>
             </div>
         </div>
     </div>
@@ -94,12 +94,12 @@
           <table class="table w-full text-center">
               <thead class="sticky top-0 bg-base-200/90 backdrop-blur-md z-10 text-gray-300 text-xs uppercase">
                   <tr>
-                      <th class="text-left">Tag Name</th>
-                      <th>Assigned ({{request.user.main_currency}})</th>
-                      <th>Monthly Goal ({{request.user.main_currency}})</th>
-                      <th>Spent This Month ({{request.user.main_currency}})</th>
-                      <th>Cash Flow ({{request.user.main_currency}})</th>
-                      <th>Actions</th>
+                      <th class="text-left">{% trans "Tag Name" %}</th>
+                      <th>{% trans "Assigned" %} ({{request.user.main_currency}})</th>
+                      <th>{% trans "Monthly Goal" %} ({{request.user.main_currency}})</th>
+                      <th>{% trans "Spent This Month" %} ({{request.user.main_currency}})</th>
+                      <th>{% trans "Cash Flow" %} ({{request.user.main_currency}})</th>
+                      <th>{% trans "Actions" %}</th>
                   </tr>
               </thead>
               <tbody id="items" class="divide-y divide-white/5 text-xs">
@@ -114,7 +114,7 @@
                                   {{item.account.name.upper}}: <b class="text-success ml-1">{{item.account.currency.code}} {{item.amount}}</b>
                               </span>
                               {% empty %}
-                              <span class="text-[10px] text-gray-500 italic">No funds assigned</span>
+                              <span class="text-[10px] text-gray-500 italic">{% trans "No funds assigned" %}</span>
                               {% endfor %}
                           </div>
                       </td>
@@ -124,25 +124,26 @@
                       <td class="font-mono text-info font-bold">{{tag.flow|default:'0.00'}} <span class="text-[10px] text-gray-400 font-normal">({{tag.pctg|default:'0.00'}}%)</span></td>                    
                       <td>
                           <div class="flex items-center justify-center gap-1 flex-wrap">
-                              <a hx-target="main" hx-get="{% url 'tag_update' pk=tag.tag.pk %}" class="btn btn-xs btn-ghost text-primary hover:bg-primary/10">Edit</a>
+                              <a hx-target="main" hx-get="{% url 'tag_update' pk=tag.tag.pk %}" class="btn btn-xs btn-ghost text-primary hover:bg-primary/10">{% trans "Edit" %}</a>
 
                               <!-- Modal Triggers -->
-                              <a href="{% url 'tag_cash_flow_report' %}?tag={{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl text-success hover:bg-success/10">Report</a>
-                              <label for="modal_distribution_{{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl text-info hover:bg-info/10">Distribution</label>
-                              <label for="modal_history_{{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">History</label>
+                              <a href="{% url 'tag_cash_flow_report' %}?tag={{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl text-success hover:bg-success/10">{% trans "Report" %}</a>
+                              <label for="modal_distribution_{{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl text-info hover:bg-info/10">{% trans "Distribution" %}</label>
+                              <label for="modal_history_{{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">{% trans "History" %}</label>
 
                               {% if not tag.tag.assigned %}
-                              <a hx-target="closest tr" hx-confirm="Are you sure you want to delete this tag?" hx-delete="{% url 'tag_delete' pk=tag.tag.pk %}" class="btn btn-xs btn-ghost text-error hover:bg-error/10">Delete</a>
+                              {% trans "Are you sure you want to delete this tag?" as confirm_del_tag %}
+                              <a hx-target="closest tr" hx-confirm="{{ confirm_del_tag }}" hx-delete="{% url 'tag_delete' pk=tag.tag.pk %}" class="btn btn-xs btn-ghost text-error hover:bg-error/10">{% trans "Delete" %}</a>
                               {% else %}
-                              <label for="modal_reassign_{{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">Reassign</label>
-                              <label for="modal_send_funds_{{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">Send Funds</label>
+                              <label for="modal_reassign_{{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">{% trans "Reassign" %}</label>
+                              <label for="modal_send_funds_{{tag.tag.pk}}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">{% trans "Send Funds" %}</label>
                               {% endif %}
                           </div>
                       </td>
                   </tr>
                   {% empty %}                    
                   <tr>
-                      <td colspan="6" class="text-center py-8 text-gray-400">No tags found.</td>
+                      <td colspan="6" class="text-center py-8 text-gray-400">{% trans "No tags found." %}</td>
                   </tr>
                   {% endfor %}
                   {% if page_obj.has_next %}
@@ -160,14 +161,14 @@
     <input type="checkbox" id="modal_distribution_{{tag.tag.pk}}" class="modal-toggle" />
     <div class="modal" role="dialog">
         <div class="modal-box glass-card rounded-3xl p-6 border border-white/10 text-left">
-            <h3 class="text-lg font-bold text-white mb-1">Account Distribution: {{tag.tag.name}}</h3>
-            <p class="text-xs text-gray-400 mb-4">Detailed breakdown of funds assigned to this tag across all accounts</p>
+            <h3 class="text-lg font-bold text-white mb-1">{% trans "Account Distribution" %}: {{tag.tag.name}}</h3>
+            <p class="text-xs text-gray-400 mb-4">{% trans "Detailed breakdown of funds assigned to this tag across all accounts" %}</p>
             <table class="table w-full text-xs font-mono">
                 <thead>
                     <tr class="text-gray-400 border-b border-white/10">
-                        <th class="text-left">Account</th>
-                        <th class="text-right">Assigned in Account</th>
-                        <th class="text-right">Equivalent ({{request.user.main_currency}})</th>
+                        <th class="text-left">{% trans "Account" %}</th>
+                        <th class="text-right">{% trans "Assigned in Account" %}</th>
+                        <th class="text-right">{% trans "Equivalent" %} ({{request.user.main_currency}})</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
@@ -179,14 +180,14 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="3" class="text-center py-4 text-gray-400">No funds currently assigned across any accounts.</td>
+                        <td colspan="3" class="text-center py-4 text-gray-400">{% trans "No funds currently assigned across any accounts." %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
                 {% if tag.distribution %}
                 <tfoot>
                     <tr class="border-t border-white/10 text-white font-bold">
-                        <td class="text-left">Total</td>
+                        <td class="text-left">{% trans "Total" %}</td>
                         <td></td>
                         <td class="text-right text-success">{{request.user.main_currency}} {{tag.total|default:'0.00'}}</td>
                     </tr>
@@ -194,24 +195,24 @@
                 {% endif %}
             </table>
             <div class="modal-action">
-                <label for="modal_distribution_{{tag.tag.pk}}" class="btn btn-ghost rounded-xl">Close</label>
+                <label for="modal_distribution_{{tag.tag.pk}}" class="btn btn-ghost rounded-xl">{% trans "Close" %}</label>
             </div>
         </div>
-        <label class="modal-backdrop" for="modal_distribution_{{tag.tag.pk}}">Close</label>
+        <label class="modal-backdrop" for="modal_distribution_{{tag.tag.pk}}">{% trans "Close" %}</label>
     </div>
 
     <!-- History Modal -->
     <input type="checkbox" id="modal_history_{{tag.tag.pk}}" class="modal-toggle" />
     <div class="modal" role="dialog">
         <div class="modal-box glass-card rounded-3xl p-6 border border-white/10 text-left max-w-lg">
-            <h3 class="text-lg font-bold text-white mb-1">History: {{tag.tag.name}}</h3>
-            <p class="text-xs text-gray-400 mb-4">Monthly tracking of assigned balance and spent amounts in {{request.user.main_currency}}</p>
+            <h3 class="text-lg font-bold text-white mb-1">{% trans "History" %}: {{tag.tag.name}}</h3>
+            <p class="text-xs text-gray-400 mb-4">{% trans "Monthly tracking of assigned balance and spent amounts in" %} {{request.user.main_currency}}</p>
             <table class="table w-full text-xs font-mono">
                 <thead>
                     <tr class="text-gray-400 border-b border-white/10">
-                        <th class="text-left">Date (MM/YYYY)</th>
-                        <th class="text-right">Assigned</th>
-                        <th class="text-right">Spent</th>
+                        <th class="text-left">{% trans "Date (MM/YYYY)" %}</th>
+                        <th class="text-right">{% trans "Assigned" %}</th>
+                        <th class="text-right">{% trans "Spent" %}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
@@ -223,16 +224,16 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="3" class="text-center py-4 text-gray-400">No history records found.</td>
+                        <td colspan="3" class="text-center py-4 text-gray-400">{% trans "No history records found." %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
             <div class="modal-action">
-                <label for="modal_history_{{tag.tag.pk}}" class="btn btn-ghost rounded-xl">Close</label>
+                <label for="modal_history_{{tag.tag.pk}}" class="btn btn-ghost rounded-xl">{% trans "Close" %}</label>
             </div>
         </div>
-        <label class="modal-backdrop" for="modal_history_{{tag.tag.pk}}">Close</label>
+        <label class="modal-backdrop" for="modal_history_{{tag.tag.pk}}">{% trans "Close" %}</label>
     </div>
 
     {% if tag.tag.assigned %}
@@ -242,12 +243,12 @@
         <div class="modal-box glass-card rounded-3xl p-6 border border-white/10 text-left">
             <form action="{% url 'reassign_tag' tag_id=tag.tag.pk %}" method="post" class="space-y-4">
                 {% csrf_token %}
-                <h3 class="text-lg font-bold text-white">Reassign Tag: {{tag.tag.name}}</h3>
-                <p class="text-xs text-gray-400">Transfer all assigned funds from {{tag.tag.name}} to another tag across all accounts safely.</p>
+                <h3 class="text-lg font-bold text-white">{% trans "Reassign Tag" %}: {{tag.tag.name}}</h3>
+                <p class="text-xs text-gray-400">{% blocktrans with tag_name=tag.tag.name %}Transfer all assigned funds from {{tag_name}} to another tag across all accounts safely.{% endblocktrans %}</p>
                 <div>
-                    <label class="label text-xs font-semibold text-gray-300">Destination Tag</label>
+                    <label class="label text-xs font-semibold text-gray-300">{% trans "Destination Tag" %}</label>
                     <select name="tag2_id" class="select select-bordered w-full rounded-xl bg-base-100/50 text-white" required>
-                        <option disabled selected value="">Select Tag</option>
+                        <option disabled selected value="">{% trans "Select Tag" %}</option>
                         {% for t in object_list %}
                         {% if t.tag.pk != tag.tag.pk %}
                         <option value="{{t.tag.pk}}">{{t.tag.name}}</option>
@@ -256,12 +257,12 @@
                     </select>
                 </div>
                 <div class="modal-action">
-                    <label for="modal_reassign_{{tag.tag.pk}}" class="btn btn-ghost rounded-xl">Cancel</label>
-                    <button type="submit" class="btn btn-primary rounded-xl px-6">Reassign</button>
+                    <label for="modal_reassign_{{tag.tag.pk}}" class="btn btn-ghost rounded-xl">{% trans "Cancel" %}</label>
+                    <button type="submit" class="btn btn-primary rounded-xl px-6">{% trans "Reassign" %}</button>
                 </div>
             </form>
         </div>
-        <label class="modal-backdrop" for="modal_reassign_{{tag.tag.pk}}">Cancel</label>
+        <label class="modal-backdrop" for="modal_reassign_{{tag.tag.pk}}">{% trans "Cancel" %}</label>
     </div>
 
     <!-- Send Funds Modal -->
@@ -270,31 +271,32 @@
         <div class="modal-box glass-card rounded-3xl p-6 border border-white/10 text-left">
             <form action="{% url 'send_tag_account' tag_id=tag.tag.pk %}" method="post" class="space-y-4">
                 {% csrf_token %}
-                <h3 class="text-lg font-bold text-white">Reallocate Funds from {{tag.tag.name}}</h3>
-                <p class="text-xs text-gray-400">Move funds of this tag to a destination account with available unassigned balance.</p>
+                <h3 class="text-lg font-bold text-white">{% blocktrans with tag_name=tag.tag.name %}Reallocate Funds from {{tag_name}}{% endblocktrans %}</h3>
+                <p class="text-xs text-gray-400">{% trans "Move funds of this tag to a destination account with available unassigned balance." %}</p>
                 <div>
-                    <label class="label text-xs font-semibold text-gray-300">Destination Account</label>
+                    <label class="label text-xs font-semibold text-gray-300">{% trans "Destination Account" %}</label>
                     <select name="account" class="select select-bordered w-full rounded-xl bg-base-100/50 text-white" required>
-                        <option disabled selected value="">Select Account</option>
+                        <option disabled selected value="">{% trans "Select Account" %}</option>
                         {% for account in accounts %}
                         <option value="{{account.account.pk}}" {% if account.not_assigned.account_currency <= 0 %}disabled{% endif %}>
-                            {{account.account.name.upper}} ({{account.account.currency.code}}) — Available: {{account.account.currency.code}} {{account.not_assigned.account_currency|default:'0.00'}}
+                            {{account.account.name.upper}} ({{account.account.currency.code}}) — {% trans "Available" %}: {{account.account.currency.code}} {{account.not_assigned.account_currency|default:'0.00'}}
                         </option>
                         {% endfor %}
                     </select>
                 </div>
                 <div>
-                    <label class="label text-xs font-semibold text-gray-300">Amount to Allocate (optional)</label>
-                    <input type="number" step="0.01" min="0.01" name="amount" placeholder="Leave empty to allocate maximum available" class="input input-bordered w-full rounded-xl bg-base-100/50 text-white text-xs font-mono">
-                    <span class="text-[10px] text-gray-400 block mt-1">If left blank, allocates the maximum available without exceeding the account's available funds.</span>
+                    <label class="label text-xs font-semibold text-gray-300">{% trans "Amount to Allocate (optional)" %}</label>
+                    {% trans "Leave empty to allocate maximum available" as alloc_ph %}
+                    <input type="number" step="0.01" min="0.01" name="amount" placeholder="{{ alloc_ph }}" class="input input-bordered w-full rounded-xl bg-base-100/50 text-white text-xs font-mono">
+                    <span class="text-[10px] text-gray-400 block mt-1">{% trans "If left blank, allocates the maximum available without exceeding the account's available funds." %}</span>
                 </div>
                 <div class="modal-action">
-                    <label for="modal_send_funds_{{tag.tag.pk}}" class="btn btn-ghost rounded-xl">Cancel</label>
-                    <button type="submit" class="btn btn-primary rounded-xl px-6">Reallocate</button>
+                    <label for="modal_send_funds_{{tag.tag.pk}}" class="btn btn-ghost rounded-xl">{% trans "Cancel" %}</label>
+                    <button type="submit" class="btn btn-primary rounded-xl px-6">{% trans "Reallocate" %}</button>
                 </div>
             </form>
         </div>
-        <label class="modal-backdrop" for="modal_send_funds_{{tag.tag.pk}}">Cancel</label>
+        <label class="modal-backdrop" for="modal_send_funds_{{tag.tag.pk}}">{% trans "Cancel" %}</label>
     </div>
     {% endif %}
 
@@ -308,13 +310,13 @@
 <input type="checkbox" id="modal_accounts" class="modal-toggle" />
 <div class="modal" role="dialog">
   <div class="modal-box glass-card rounded-3xl p-6 border border-white/10 text-left">
-    <h3 class="text-lg font-bold text-white mb-4">Accounts Money Allocation</h3>
+    <h3 class="text-lg font-bold text-white mb-4">{% trans "Accounts Money Allocation" %}</h3>
     <table class="table w-full text-xs">
         <thead>
           <tr class="text-gray-400">
-            <th>Account</th>
-            <th>Assigned</th>
-            <th>Unassigned</th>
+            <th>{% trans "Account" %}</th>
+            <th>{% trans "Assigned" %}</th>
+            <th>{% trans "Unassigned" %}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-white/5 font-mono">
@@ -328,10 +330,10 @@
         </tbody>
     </table>
     <div class="modal-action">
-      <label for="modal_accounts" class="btn btn-ghost rounded-xl">Close</label>
+      <label for="modal_accounts" class="btn btn-ghost rounded-xl">{% trans "Close" %}</label>
     </div>
   </div>
-  <label class="modal-backdrop" for="modal_accounts">Close</label>
+  <label class="modal-backdrop" for="modal_accounts">{% trans "Close" %}</label>
 </div>
 
 <script>

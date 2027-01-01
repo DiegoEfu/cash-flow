@@ -7,6 +7,7 @@ and updating existing transactions.
 
 """
 
+from django.utils.translation import gettext_lazy as _
 from core.models import *
 from django import forms
 from django.contrib.auth.hashers import make_password 
@@ -37,7 +38,7 @@ class UserForm(forms.ModelForm):
         repeat = self.data['repeat_password'].replace(" ", "")
 
         if(password != repeat):
-            raise forms.ValidationError("The password and the repeated password must be equal.")
+            raise forms.ValidationError(_("The password and the repeated password must be equal."))
         
         return repeat
     
@@ -45,7 +46,7 @@ class UserForm(forms.ModelForm):
         password = self.data['password'].replace(" ", "")
 
         if(len(password) < 8):
-            raise forms.ValidationError("The password must be at least 8 characters long.")
+            raise forms.ValidationError(_("The password must be at least 8 characters long."))
                 
         password = make_password(password)
 
@@ -55,14 +56,14 @@ class UserForm(forms.ModelForm):
         username = self.cleaned_data['username']
         user = get_user_model().objects.filter(username=username).first()
         if user:
-            raise forms.ValidationError("Username already exists.")
+            raise forms.ValidationError(_("Username already exists."))
         return username
     
     def clean_email(self):
         email = self.cleaned_data['email']
         user = get_user_model().objects.filter(email=email).first()
         if user:
-            raise forms.ValidationError("Email already exists.")
+            raise forms.ValidationError(_("Email already exists."))
         return email
 
     class Meta:
@@ -159,17 +160,17 @@ class ChangePasswordForm(forms.Form):
     """
     current_password = forms.CharField(
         widget=forms.PasswordInput,
-        label="Current Password",
+        label=_("Current Password"),
         min_length=8
     )
     new_password = forms.CharField(
         widget=forms.PasswordInput,
-        label="New Password",
+        label=_("New Password"),
         min_length=8
     )
     repeat_password = forms.CharField(
         widget=forms.PasswordInput,
-        label="Repeat New Password",
+        label=_("Repeat New Password"),
         min_length=8
     )
 
@@ -179,7 +180,7 @@ class ChangePasswordForm(forms.Form):
         repeat_password = cleaned_data.get('repeat_password')
 
         if new_password != repeat_password:
-            raise forms.ValidationError("The new passwords must match.")
+            raise forms.ValidationError(_("The new passwords must match."))
 
         return cleaned_data
     
@@ -231,7 +232,7 @@ class ExchangeRateForm(forms.Form):
         currency2 = cleaned_data.get('currency2')
 
         if currency1 == currency2:
-            raise forms.ValidationError("The currencies must be different.")
+            raise forms.ValidationError(_("The currencies must be different."))
         
         return cleaned_data
 
@@ -247,19 +248,19 @@ class AdminUserEditForm(forms.ModelForm):
     main_currency = forms.ModelChoiceField(
         queryset=Currency.objects.all().order_by('code'),
         required=False,
-        empty_label='Sin moneda principal',
-        label='Moneda Principal',
+        empty_label=_('No main currency'),
+        label=_('Main Currency'),
     )
     new_password = forms.CharField(
         required=False,
         min_length=6,
         widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
-        label='Nueva contraseña (opcional)',
+        label=_('New password (optional)'),
     )
     confirm_password = forms.CharField(
         required=False,
         widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
-        label='Confirmar nueva contraseña',
+        label=_('Confirm new password'),
     )
 
     class Meta:
@@ -272,5 +273,5 @@ class AdminUserEditForm(forms.ModelForm):
         confirm = cleaned.get('confirm_password')
         if pwd or confirm:
             if pwd != confirm:
-                raise forms.ValidationError("Las contraseñas no coinciden.")
+                raise forms.ValidationError(_("Passwords do not match."))
         return cleaned
