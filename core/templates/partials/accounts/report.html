@@ -199,6 +199,42 @@
   </div>
   {% endif %}
 
+  <!-- Month-End Closing Balance Evolution Chart -->
+  {% if has_closing_balance %}
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">{% blocktrans with y=year %}Month-End Closing Balance Evolution ({{y}}){% endblocktrans %}</h2>
+        <p class="text-[11px] text-gray-400">{% trans "Calculated from transactions & historical month-end exchange rates" %}</p>
+      </div>
+      {% if closing_balance_end is not None %}
+      <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+        <div class="bg-base-200/50 border border-white/10 px-3 py-1.5 rounded-xl">
+          <span class="text-gray-400 font-sans text-[10px] block">{% trans "Start" %}</span>
+          <span class="text-gray-200 font-bold">{{main_currency.code}} {{closing_balance_start|floatformat:2}}</span>
+        </div>
+        <div class="bg-base-200/50 border border-white/10 px-3 py-1.5 rounded-xl">
+          <span class="text-gray-400 font-sans text-[10px] block">{% trans "Latest" %}</span>
+          <span class="text-purple-400 font-extrabold">{{main_currency.code}} {{closing_balance_end|floatformat:2}}</span>
+        </div>
+        {% if closing_balance_change_abs is not None %}
+        <div class="bg-base-200/50 border border-white/10 px-3 py-1.5 rounded-xl">
+          <span class="text-gray-400 font-sans text-[10px] block">{% trans "Change %" %}</span>
+          <span class="font-extrabold {% if closing_balance_change_abs >= 0 %}text-success{% else %}text-error{% endif %}">
+            {% if closing_balance_change_abs > 0 %}+{% endif %}{{closing_balance_change_abs|floatformat:2}}
+            {% if closing_balance_change_pct is not None %}({% if closing_balance_change_pct > 0 %}+{% endif %}{{closing_balance_change_pct}}%){% endif %}
+          </span>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="h-64 relative">
+      <canvas id="closingBalanceChart"></canvas>
+    </div>
+  </div>
+  {% endif %}
+
   <!-- Historical External Expense Averages & Health KPIs Panel -->
   <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -411,6 +447,10 @@
             <th class="text-right">{% trans "Income (+)" %}</th>
             <th class="text-right">{% trans "Expenses (-)" %}</th>
             <th class="text-right">{% trans "Net Flow" %}</th>
+            {% if has_closing_balance %}
+            <th class="text-right">{% trans "Closing Balance" %}</th>
+            <th class="text-right">{% trans "MoM Change" %}</th>
+            {% endif %}
             <th>{% trans "Txs" %}</th>
             <th class="text-right">{% trans "Exp. Dev." %}</th>
             <th>{% trans "Status" %}</th>
@@ -418,13 +458,24 @@
         </thead>
         <tbody class="divide-y divide-white/5 text-xs">
           {% for gm in global_monthly_summary %}
-          <tr class="hover:bg-base-100/30 {% if gm.count == 0 %}opacity-45{% endif %}">
+          <tr class="hover:bg-base-100/30 {% if gm.count == 0 and gm.closing_balance is None %}opacity-45{% endif %}">
             <td class="text-left font-bold text-white font-sans">{{gm.name}}</td>
             <td class="text-right text-success">{{gm.income|floatformat:2}}</td>
             <td class="text-right text-error">{{gm.expense|floatformat:2}}</td>
             <td class="text-right font-bold {% if gm.net_flow >= 0 %}text-success{% else %}text-error{% endif %}">
               {% if gm.net_flow > 0 %}+{% endif %}{{gm.net_flow|floatformat:2}}
             </td>
+            {% if has_closing_balance %}
+            <td class="text-right font-bold text-purple-300">
+              {% if gm.closing_balance is not None %}{{gm.closing_balance|floatformat:2}}{% else %}-{% endif %}
+            </td>
+            <td class="text-right {% if gm.closing_delta is not None and gm.closing_delta > 0 %}text-success{% elif gm.closing_delta is not None and gm.closing_delta < 0 %}text-error{% else %}text-gray-500{% endif %}">
+              {% if gm.closing_delta is not None %}
+                {% if gm.closing_delta > 0 %}+{% endif %}{{gm.closing_delta|floatformat:2}}
+                {% if gm.closing_delta_pct is not None %}<span class="text-[10px] opacity-80">({% if gm.closing_delta_pct > 0 %}+{% endif %}{{gm.closing_delta_pct}}%)</span>{% endif %}
+              {% else %}-{% endif %}
+            </td>
+            {% endif %}
             <td class="text-gray-400">{{gm.count}}</td>
             <td class="text-right {% if gm.level == 'high' %}text-error font-bold{% elif gm.level == 'moderate' %}text-warning font-bold{% elif gm.level == 'favorable' %}text-success{% else %}text-gray-400{% endif %}">
               {% if gm.dev_pct is not None %}{% if gm.dev_pct > 0 %}+{% endif %}{{gm.dev_pct}}%{% else %}-{% endif %}
@@ -441,6 +492,12 @@
             <td class="text-right {% if grand_net_flow >= 0 %}text-success{% else %}text-error{% endif %}">
               {% if grand_net_flow > 0 %}+{% endif %}{{grand_net_flow|floatformat:2}}
             </td>
+            {% if has_closing_balance %}
+            <td class="text-right text-purple-300">{% if closing_balance_end is not None %}{{closing_balance_end|floatformat:2}}{% else %}-{% endif %}</td>
+            <td class="text-right {% if closing_balance_change_abs is not None and closing_balance_change_abs >= 0 %}text-success{% elif closing_balance_change_abs is not None %}text-error{% endif %}">
+              {% if closing_balance_change_abs is not None %}{% if closing_balance_change_abs > 0 %}+{% endif %}{{closing_balance_change_abs|floatformat:2}}{% else %}-{% endif %}
+            </td>
+            {% endif %}
             <td>{{total_tx_count}}</td>
             <td colspan="2"></td>
           </tr>
@@ -509,6 +566,7 @@
                   <th class="text-right">{% trans "Income" %}</th>
                   <th class="text-right">{% trans "Expenses" %}</th>
                   <th class="text-right">{% trans "Net Flow" %}</th>
+                  {% if rep.account %}<th class="text-right">{% trans "Closing Balance" %}</th>{% endif %}
                   <th>{% trans "Txs" %}</th>
                   <th class="text-right">{% trans "Dev. %" %}</th>
                   <th>{% trans "Alert" %}</th>
@@ -524,6 +582,11 @@
                   <td class="text-right font-bold {% if mb.net_flow >= 0 %}text-success{% else %}text-error{% endif %}">
                     {% if mb.net_flow > 0 %}+{% endif %}{{mb.net_flow|floatformat:2}}
                   </td>
+                  {% if rep.account %}
+                  <td class="text-right font-bold text-purple-300" {% if mb.closing_native is not None %}title="{% trans 'Native closing balance:' %} {{rep.currency}} {{mb.closing_native|floatformat:2}}"{% endif %}>
+                    {% if mb.closing_mc is not None %}{{mb.closing_mc|floatformat:2}}{% else %}-{% endif %}
+                  </td>
+                  {% endif %}
                   <td class="text-gray-400">{{mb.count}}</td>
                   <td class="text-right {% if mb.level == 'high' %}text-error font-bold{% elif mb.level == 'moderate' %}text-warning font-bold{% elif mb.level == 'favorable' %}text-success{% else %}text-gray-400{% endif %}">
                     {% if mb.dev_pct is not None %}{% if mb.dev_pct > 0 %}+{% endif %}{{mb.dev_pct}}%{% else %}-{% endif %}
@@ -653,12 +716,14 @@
   {% trans 'Net Flow' as i18n_acc_net %}
   {% trans 'Avg. Expenses' as i18n_acc_avg_exp %}
   {% trans 'Deviation % vs average' as i18n_acc_dev_pct %}
+  {% trans 'Closing Balance' as i18n_acc_closing %}
   const I18N_ACC = {
     income: "{{ i18n_acc_inc|escapejs }}",
     expenses: "{{ i18n_acc_exp|escapejs }}",
     netFlow: "{{ i18n_acc_net|escapejs }}",
     avgExpenses: "{{ i18n_acc_avg_exp|escapejs }}",
-    devPct: "{{ i18n_acc_dev_pct|escapejs }}"
+    devPct: "{{ i18n_acc_dev_pct|escapejs }}",
+    closingBalance: "{{ i18n_acc_closing|escapejs }}"
   };
 
   function toggleMonthField() {
@@ -740,7 +805,22 @@
                 borderDash: [5, 5],
                 borderWidth: 1.5,
                 pointRadius: 0,
-              }
+                yAxisID: 'y',
+              },
+              ...(d.month_closing_balances && d.month_closing_balances.some(v => v !== null) ? [{
+                type: 'line',
+                label: `${I18N_ACC.closingBalance} (${d.currency})`,
+                data: d.month_closing_balances,
+                borderColor: '#c084fc',
+                backgroundColor: 'rgba(192, 132, 252, 0.12)',
+                borderWidth: 2.5,
+                pointRadius: 3.5,
+                pointHoverRadius: 5.5,
+                tension: 0.25,
+                spanGaps: true,
+                fill: false,
+                yAxisID: 'yBalance',
+              }] : [])
             ]
           },
           options: {
@@ -750,7 +830,13 @@
             plugins: { legend: { labels: { color: textColor, font: { size: 11 } } } },
             scales: {
               x: { ticks: { color: textColor }, grid: { color: gridColor } },
-              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+              y: { position: 'left', ticks: { color: textColor }, grid: { color: gridColor } },
+              yBalance: {
+                position: 'right',
+                ticks: { color: '#c084fc' },
+                grid: { drawOnChartArea: false },
+                title: { display: true, text: `${I18N_ACC.closingBalance} (${d.currency})`, color: '#c084fc', font: { size: 10 } }
+              }
             }
           }
         });
@@ -844,6 +930,46 @@
           }
         });
       }
+    }
+
+    const closingCanvas = document.getElementById('closingBalanceChart');
+    if (closingCanvas && d.month_closing_balances && d.month_closing_balances.some(v => v !== null)) {
+      new Chart(closingCanvas, {
+        type: 'line',
+        data: {
+          labels: d.month_labels,
+          datasets: [{
+            label: `${I18N_ACC.closingBalance} (${d.currency})`,
+            data: d.month_closing_balances,
+            borderColor: '#c084fc',
+            backgroundColor: 'rgba(192, 132, 252, 0.16)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#c084fc',
+            tension: 0.25,
+            spanGaps: true,
+            fill: true,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: textColor, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ctx.raw !== null ? `${I18N_ACC.closingBalance}: ${d.currency} ${Number(ctx.raw).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { color: gridColor } },
+            y: { ticks: { color: '#c084fc' }, grid: { color: gridColor } }
+          }
+        }
+      });
     }
 
     const netCanvas = document.getElementById('netFlowChart');

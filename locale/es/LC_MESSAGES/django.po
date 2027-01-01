@@ -2036,3 +2036,27 @@ msgstr "Monto Orig."
 
 msgid "Orig. Currency"
 msgstr "Moneda Orig."
+
+msgid "Month-End Closing Balance Evolution (%(y)s)"
+msgstr "Evolución de Saldos al Cierre de Cada Mes (%(y)s)"
+
+msgid "Closing Balance"
+msgstr "Saldo al Cierre"
+
+msgid "Closing Balance (%(code)s)"
+msgstr "Saldo al Cierre (%(code)s)"
+
+msgid "Start"
+msgstr "Inicio"
+
+msgid "Latest"
+msgstr "Último"
+
+msgid "MoM Change"
+msgstr "Var. Mensual"
+
+msgid "Native closing balance:"
+msgstr "Saldo nativo al cierre:"
+
+msgid "Calculated from transactions & historical month-end exchange rates"
+msgstr "Calculado con transacciones y tasas históricas al cierre de cada mes"

@@ -4465,6 +4465,88 @@ class AccountCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View
         account_reports.sort(key=lambda r: (r['tx_count'] > 0, r['total_out'] + r['total_in'], r['name'].lower()), reverse=True)
         deviations.sort(key=lambda d: (d['level'] == 'high', float(d['pct'] or 0)), reverse=True)
 
+        # Compute month-end closing balances for all 12 months of `year`
+        # Walks backward from Account.current_balance using non-hold transactions
+        # and converts with historical exchange rates as of each month-end.
+        month_closing_balances = {}
+        month_closing_by_account = {}
+        closing_balance_start = None
+        closing_balance_end = None
+        closing_balance_change_pct = None
+        closing_balance_change_abs = None
+        has_closing_balance = bool(accounts_to_report)
+
+        if has_closing_balance:
+            year_start = datetime.datetime(year, 1, 1, 0, 0, 0)
+            after_year_start_txs = list(
+                Transaction.objects.filter(
+                    from_account__in=accounts_to_report,
+                    hold=False,
+                    date__gt=year_start,
+                ).values('from_account_id', 'transaction_type', 'amount', 'date')
+            )
+            # Also handle edge case of transactions exactly at start of next month+
+            current_ym = (today.year, today.month)
+            prev_closing_val = None
+
+            for m in range(1, 13):
+                if (year, m) > current_ym:
+                    month_closing_balances[m] = {'balance_mc': None, 'delta_mc': None, 'delta_pct': None}
+                    for a in accounts_to_report:
+                        month_closing_by_account.setdefault(str(a.pk), {})[m] = {'native': None, 'mc': None}
+                    continue
+
+                last_day = calendar.monthrange(year, m)[1]
+                cutoff_dt = datetime.datetime(year, m, last_day, 23, 59, 59, 999999)
+                ers_asof = active_ers if (year, m) == current_ym else get_exchange_rates_as_of(datetime.date(year, m, last_day))
+
+                deltas = {}
+                for tx_row in after_year_start_txs:
+                    if tx_row['date'] > cutoff_dt:
+                        sign = Decimal('1') if tx_row['transaction_type'] == '+' else Decimal('-1')
+                        deltas[tx_row['from_account_id']] = deltas.get(tx_row['from_account_id'], Decimal('0')) + sign * Decimal(tx_row['amount'])
+
+                items_mc = []
+                for a in accounts_to_report:
+                    native_end = round(Decimal(a.current_balance) - deltas.get(a.pk, Decimal('0')), 2)
+                    items_mc.append({'currency': a.currency_id, 'total': native_end})
+                    acc_mc_end = convert_all([{'currency': a.currency_id, 'total': native_end}], main_currency_pk, ers_asof)
+                    month_closing_by_account.setdefault(str(a.pk), {})[m] = {
+                        'native': native_end,
+                        'mc': round(acc_mc_end, 2),
+                    }
+
+                bal_mc = round(convert_all(items_mc, main_currency_pk, ers_asof), 2)
+                delta_mc = None
+                delta_pct = None
+                if prev_closing_val is not None:
+                    delta_mc = round(bal_mc - prev_closing_val, 2)
+                    if prev_closing_val != 0:
+                        delta_pct = round((delta_mc / abs(prev_closing_val)) * Decimal('100'), 1)
+
+                month_closing_balances[m] = {
+                    'balance_mc': bal_mc,
+                    'delta_mc': delta_mc,
+                    'delta_pct': delta_pct,
+                }
+                if closing_balance_start is None:
+                    closing_balance_start = bal_mc
+                closing_balance_end = bal_mc
+                prev_closing_val = bal_mc
+
+            if closing_balance_start is not None and closing_balance_end is not None:
+                closing_balance_change_abs = round(closing_balance_end - closing_balance_start, 2)
+                if closing_balance_start != 0:
+                    closing_balance_change_pct = round((closing_balance_change_abs / abs(closing_balance_start)) * Decimal('100'), 1)
+
+            # Attach per-account monthly closing balances to yearly breakdown rows
+            for rep in account_reports:
+                acc_cb_map = month_closing_by_account.get(rep['key'], {})
+                for mb in rep['monthly_breakdown']:
+                    cb_info = acc_cb_map.get(mb['month'], {'native': None, 'mc': None})
+                    mb['closing_native'] = cb_info['native']
+                    mb['closing_mc'] = cb_info['mc']
+
         # Global monthly summary (yearly mode)
         global_monthly_summary = []
         active_global_outs = [global_monthly[m]['expense'] for m in range(1, 13) if global_monthly[m]['expense'] > 0]
@@ -4477,6 +4559,7 @@ class AccountCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View
             g_pct = round(((g_out - global_out_mean) / global_out_mean) * Decimal('100'), 1) if (global_out_mean > 0 and g_out > 0) else None
             g_z = round((g_out - global_out_mean) / global_out_std, 2) if (global_out_std > 0 and g_out > 0) else None
             g_level, g_label, g_badge = self._classify_deviation(g_pct, z_score=g_z) if g_out > 0 else ('normal', '-', 'badge-ghost')
+            cb_entry = month_closing_balances.get(m, {'balance_mc': None, 'delta_mc': None, 'delta_pct': None})
             global_monthly_summary.append({
                 'month': m,
                 'name': gb['name'],
@@ -4490,6 +4573,9 @@ class AccountCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View
                 'level': g_level,
                 'label': g_label,
                 'badge_class': g_badge,
+                'closing_balance': cb_entry['balance_mc'],
+                'closing_delta': cb_entry['delta_mc'],
+                'closing_delta_pct': cb_entry['delta_pct'],
             })
 
         grand_in_r = round(grand_income, 2)
@@ -4509,6 +4595,7 @@ class AccountCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View
             'month_incomes': [float(m['income']) for m in global_monthly_summary],
             'month_expenses': [float(m['expense']) for m in global_monthly_summary],
             'month_net_flows': [float(m['net_flow']) for m in global_monthly_summary],
+            'month_closing_balances': [float(m['closing_balance']) if m['closing_balance'] is not None else None for m in global_monthly_summary],
             'month_avg_expense': float(global_out_mean),
             'month_dev_pcts': [float(m['dev_pct']) if m['dev_pct'] is not None else 0.0 for m in global_monthly_summary],
         }
@@ -4659,6 +4746,11 @@ class AccountCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View
             'savings_rate': savings_rate,
             'burn_rate_projection': burn_rate_projection,
             'ext_account_averages': ext_account_averages,
+            'has_closing_balance': has_closing_balance,
+            'closing_balance_start': closing_balance_start,
+            'closing_balance_end': closing_balance_end,
+            'closing_balance_change_abs': closing_balance_change_abs,
+            'closing_balance_change_pct': closing_balance_change_pct,
             'chart_data': chart_data,
         }
         return render(request, self.template_name, context)
