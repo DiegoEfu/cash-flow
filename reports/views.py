@@ -3,6 +3,11 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 
 from reports.pdf import *
+from reports.detailed_export import (
+    build_detailed_transactions_dataset,
+    generate_detailed_transactions_pdf,
+    generate_detailed_transactions_xlsx,
+)
 from core.models import Account
 
 # Create your views here.
@@ -122,3 +127,19 @@ def current_balances_accounts(request):
         return HttpResponseForbidden()
 
     return current_balances_report_accounts(request)
+
+
+@login_required
+def detailed_transactions_export(request):
+    """
+    Exports ALL individual transactions matching the requested period & filters
+    as either a landscape PDF (?format=pdf) or multi-sheet Excel workbook (?format=xlsx).
+    """
+    if not getattr(request.user, 'main_currency', None):
+        return HttpResponseForbidden("Please configure a main currency first.")
+
+    fmt = (request.GET.get('format') or 'pdf').lower()
+    dataset = build_detailed_transactions_dataset(request)
+    if fmt == 'xlsx':
+        return generate_detailed_transactions_xlsx(dataset)
+    return generate_detailed_transactions_pdf(dataset)

@@ -1614,6 +1614,11 @@ class GeneralTransactionListView(GeneralListView):
         context['total_cash_flow'] = context['total_in'] - context['total_out']
 
         context['main_currency']  = main_currency.code
+        context['all_accounts'] = Account.objects.filter(owner=self.request.user, visible=True).select_related('currency').order_by('name')
+        context['all_tags'] = Tag.objects.filter(user=self.request.user).order_by('name')
+        today = datetime.date.today()
+        context['default_date_from'] = today.replace(day=1).strftime('%Y-%m-%d')
+        context['default_date_until'] = today.strftime('%Y-%m-%d')
         return context
 
 # TAGS VIEWS
@@ -3335,21 +3340,8 @@ def fetch_bcv_rates(request):
     })
 
 
-class TagCashFlowReportView(LoginRequiredMixin, View):
-    """
-    Interactive cash flow report by declared tag for a given month or year.
-    - Separates Income (+) and Expense (-) transactions per tag using historical exchange rates.
-    - Computes net cash flow per tag (and 12-month breakdown in yearly mode).
-    - Detects relative deviations (vs monthly goal, prior active 3-month baseline, or yearly mean / z-score).
-    - Supports CSV export (?format=csv) and rich Chart.js visualizations.
-    """
-    template_name = 'partials/tags/report.html'
-    MONTH_NAMES = [
-        (1, 'Enero', 'Ene'), (2, 'Febrero', 'Feb'), (3, 'Marzo', 'Mar'),
-        (4, 'Abril', 'Abr'), (5, 'Mayo', 'May'), (6, 'Junio', 'Jun'),
-        (7, 'Julio', 'Jul'), (8, 'Agosto', 'Ago'), (9, 'Septiembre', 'Sep'),
-        (10, 'Octubre', 'Oct'), (11, 'Noviembre', 'Nov'), (12, 'Diciembre', 'Dic'),
-    ]
+class _CashFlowReportHelpers:
+    """Shared conversion, statistics, and deviation classification helpers for cash flow reports."""
 
     def _build_tx_converter(self, transactions, main_currency_pk):
         """Returns a callable converting a Transaction instance to unrounded Decimal in main_currency."""
@@ -3392,16 +3384,6 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
 
         return to_mc
 
-    def _classify_deviation(self, pct, z_score=None, over_goal=False):
-        """Classifies relative deviation severity and returns badge metadata."""
-        if (z_score is not None and z_score >= Decimal('1.5')) or (pct is not None and pct >= Decimal('50')):
-            return ('high', 'Alerta Alta', 'badge-error')
-        if (pct is not None and pct >= Decimal('25')) or over_goal:
-            return ('moderate', 'Moderada', 'badge-warning')
-        if pct is not None and pct <= Decimal('-25'):
-            return ('favorable', 'Bajo Promedio', 'badge-success')
-        return ('normal', 'Estable', 'badge-ghost')
-
     def _calc_stats(self, values):
         """Computes mean and population std dev over Decimal values."""
         n = len(values)
@@ -3414,6 +3396,16 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
         std_dev = variance.sqrt() if variance > 0 else Decimal('0')
         return round(mean, 2), round(std_dev, 2)
 
+    def _calc_median(self, values):
+        """Computes median over Decimal values."""
+        if not values:
+            return Decimal('0.00')
+        s = sorted(values)
+        mid = len(s) // 2
+        if len(s) % 2 == 1:
+            return round(s[mid], 2)
+        return round((s[mid - 1] + s[mid]) / Decimal('2'), 2)
+
     def _prev_month_tuple(self, year, month, steps=1):
         y, m = year, month
         for _ in range(steps):
@@ -3423,6 +3415,33 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             else:
                 m -= 1
         return y, m
+
+
+class TagCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View):
+    """
+    Interactive cash flow report by declared tag for a given month or year.
+    - Separates Income (+) and Expense (-) transactions per tag using historical exchange rates.
+    - Computes net cash flow per tag (and 12-month breakdown in yearly mode).
+    - Detects relative deviations (vs monthly goal, prior active 3-month baseline, or yearly mean / z-score).
+    - Supports CSV export (?format=csv) and rich Chart.js visualizations.
+    """
+    template_name = 'partials/tags/report.html'
+    MONTH_NAMES = [
+        (1, 'Enero', 'Ene'), (2, 'Febrero', 'Feb'), (3, 'Marzo', 'Mar'),
+        (4, 'Abril', 'Abr'), (5, 'Mayo', 'May'), (6, 'Junio', 'Jun'),
+        (7, 'Julio', 'Jul'), (8, 'Agosto', 'Ago'), (9, 'Septiembre', 'Sep'),
+        (10, 'Octubre', 'Oct'), (11, 'Noviembre', 'Nov'), (12, 'Diciembre', 'Dic'),
+    ]
+
+    def _classify_deviation(self, pct, z_score=None, over_goal=False):
+        """Classifies relative deviation severity and returns badge metadata."""
+        if (z_score is not None and z_score >= Decimal('1.5')) or (pct is not None and pct >= Decimal('50')):
+            return ('high', 'Alerta Alta', 'badge-error')
+        if (pct is not None and pct >= Decimal('25')) or over_goal:
+            return ('moderate', 'Moderada', 'badge-warning')
+        if pct is not None and pct <= Decimal('-25'):
+            return ('favorable', 'Bajo Promedio', 'badge-success')
+        return ('normal', 'Estable', 'badge-ghost')
 
     def get(self, request, *args, **kwargs):
         import csv
@@ -4013,6 +4032,609 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             'savings_rate': savings_rate,
             'burn_rate_projection': burn_rate_projection,
             'ext_tag_averages': ext_tag_averages,
+            'chart_data': chart_data,
+        }
+        return render(request, self.template_name, context)
+
+
+class AccountCashFlowReportView(LoginRequiredMixin, _CashFlowReportHelpers, View):
+    """
+    Interactive cash flow, deviation, and financial health indicators report
+    grouped by Account / Transactions (covering all transactions, not only tagged ones).
+    """
+    template_name = 'partials/accounts/report.html'
+    MONTH_NAMES = [
+        (1, 'January', 'Jan'), (2, 'February', 'Feb'), (3, 'March', 'Mar'),
+        (4, 'April', 'Apr'), (5, 'May', 'May'), (6, 'June', 'Jun'),
+        (7, 'July', 'Jul'), (8, 'August', 'Aug'), (9, 'September', 'Sep'),
+        (10, 'October', 'Oct'), (11, 'November', 'Nov'), (12, 'December', 'Dec'),
+    ]
+
+    def _classify_deviation(self, pct, z_score=None):
+        if (z_score is not None and z_score >= Decimal('1.5')) or (pct is not None and pct >= Decimal('50')):
+            return ('high', 'High Alert', 'badge-error')
+        if pct is not None and pct >= Decimal('25'):
+            return ('moderate', 'Moderate', 'badge-warning')
+        if pct is not None and pct <= Decimal('-25'):
+            return ('favorable', 'Below Avg.', 'badge-success')
+        return ('normal', 'Stable', 'badge-ghost')
+
+    def _stability(self, cv, n_months):
+        if n_months < 2 or cv is None:
+            return ('One-off', 'badge-ghost')
+        if cv < Decimal('20'):
+            return ('Fixed', 'badge-success')
+        if cv <= Decimal('50'):
+            return ('Variable', 'badge-warning')
+        return ('Volatile', 'badge-error')
+
+    def get(self, request, *args, **kwargs):
+        import csv
+
+        today = datetime.date.today()
+        main_currency_obj = getattr(request.user, 'main_currency', None)
+        if not main_currency_obj:
+            messages.warning(request, "Please configure a main currency before viewing account indicators.")
+            return redirect('account_list')
+
+        main_currency = main_currency_obj.currency
+        main_currency_pk = main_currency.pk
+
+        mode = request.GET.get('mode', 'month')
+        if mode not in ('month', 'year'):
+            mode = 'month'
+
+        try:
+            year = int(request.GET.get('year') or today.year)
+        except ValueError:
+            year = today.year
+
+        try:
+            month = int(request.GET.get('month') or today.month)
+            if not (1 <= month <= 12):
+                month = today.month
+        except ValueError:
+            month = today.month
+
+        selected_account_id = request.GET.get('account') or ''
+        tx_type_filter = request.GET.get('type', 'all')
+        if tx_type_filter not in ('all', '+', '-'):
+            tx_type_filter = 'all'
+        include_internal = request.GET.get('include_internal') == 'on'
+
+        all_user_accounts = list(
+            Account.objects.filter(owner=request.user, visible=True)
+            .select_related('currency')
+            .order_by('name')
+        )
+        accounts_by_id = {str(a.pk): a for a in all_user_accounts}
+
+        if selected_account_id and selected_account_id != '__none__' and selected_account_id not in accounts_by_id:
+            selected_account_id = ''
+
+        if selected_account_id == '__none__':
+            accounts_to_report = []
+            include_unassigned_bucket = True
+        elif selected_account_id:
+            accounts_to_report = [accounts_by_id[selected_account_id]]
+            include_unassigned_bucket = False
+        else:
+            accounts_to_report = all_user_accounts
+            include_unassigned_bucket = True
+
+        # Available years from user's transactions
+        year_dates = (
+            Transaction.objects.filter(Q(from_account__owner=request.user) | Q(user=request.user))
+            .dates('date', 'year', order='DESC')
+        )
+        available_years = sorted({d.year for d in year_dates} | {today.year, year}, reverse=True)
+
+        # Base queryset for the selected period
+        period_base_qs = Transaction.objects.select_related(
+            'from_account', 'from_account__currency', 'tag', 'exchange_rate'
+        ).filter(
+            Q(from_account__owner=request.user) | Q(user=request.user),
+            date__year=year,
+            hold=False,
+            opening=False,
+        ).exclude(from_account__visible=False)
+        if mode == 'month':
+            period_base_qs = period_base_qs.filter(date__month=month)
+
+        if selected_account_id == '__none__':
+            period_base_qs = period_base_qs.filter(from_account__isnull=True)
+        elif selected_account_id:
+            period_base_qs = period_base_qs.filter(from_account_id=selected_account_id)
+
+        all_period_txs = list(period_base_qs.order_by('-date', '-id'))
+        tx_list = all_period_txs if include_internal else [t for t in all_period_txs if not t.internal]
+
+        # Prior 3-month baseline (monthly mode)
+        prev_periods = [self._prev_month_tuple(year, month, i) for i in (1, 2, 3)] if mode == 'month' else []
+        baseline_txs = []
+        if mode == 'month' and prev_periods:
+            q_prev = Q()
+            for py, pm in prev_periods:
+                q_prev |= Q(date__year=py, date__month=pm)
+            base_qs = Transaction.objects.select_related(
+                'from_account', 'from_account__currency', 'exchange_rate'
+            ).filter(
+                Q(from_account__owner=request.user) | Q(user=request.user),
+                hold=False,
+                opening=False,
+            ).filter(q_prev).exclude(from_account__visible=False)
+            if not include_internal:
+                base_qs = base_qs.filter(internal=False)
+            if selected_account_id == '__none__':
+                base_qs = base_qs.filter(from_account__isnull=True)
+            elif selected_account_id:
+                base_qs = base_qs.filter(from_account_id=selected_account_id)
+            baseline_txs = list(base_qs)
+
+        to_mc = self._build_tx_converter(all_period_txs + baseline_txs, main_currency_pk)
+
+        # Period internal vs external volume ratio (shows transfer activity vs real cash flow)
+        period_internal_vol = Decimal('0')
+        period_internal_count = 0
+        period_total_vol = Decimal('0')
+        period_ext_in_all = Decimal('0')
+        period_ext_out_all = Decimal('0')
+        for tx in all_period_txs:
+            val = to_mc(tx)
+            period_total_vol += val
+            if tx.internal:
+                period_internal_vol += val
+                period_internal_count += 1
+            else:
+                if tx.transaction_type == '+':
+                    period_ext_in_all += val
+                else:
+                    period_ext_out_all += val
+        internal_share_pct = round((period_internal_vol / period_total_vol) * Decimal('100'), 1) if period_total_vol > 0 else Decimal('0.0')
+
+        # Active exchange rates for current balances
+        active_ers = get_current_exchange_rates()
+        account_balance_mc = {}
+        total_visible_balance = Decimal('0')
+        for a in all_user_accounts:
+            bal_mc = convert_all([{'total': a.current_balance, 'currency': a.currency_id}], main_currency_pk, active_ers)
+            account_balance_mc[str(a.pk)] = bal_mc
+            total_visible_balance += bal_mc
+        total_visible_balance = round(total_visible_balance, 2)
+
+        # Group transactions by account key
+        txs_by_acc = {str(a.pk): [] for a in accounts_to_report}
+        if include_unassigned_bucket:
+            has_unassigned = any(tx.from_account_id is None for tx in tx_list)
+            if has_unassigned or selected_account_id == '__none__':
+                txs_by_acc['__none__'] = []
+
+        for tx in tx_list:
+            key = str(tx.from_account_id) if tx.from_account_id else '__none__'
+            if key in txs_by_acc:
+                txs_by_acc[key].append(tx)
+
+        # Baseline expenses by account and (year, month)
+        baseline_exp_by_acc = {k: {p: Decimal('0') for p in prev_periods} for k in txs_by_acc}
+        for tx in baseline_txs:
+            if tx.transaction_type == '-':
+                key = str(tx.from_account_id) if tx.from_account_id else '__none__'
+                if key in baseline_exp_by_acc:
+                    ym = (tx.date.year, tx.date.month)
+                    if ym in baseline_exp_by_acc[key]:
+                        baseline_exp_by_acc[key][ym] += to_mc(tx)
+
+        # Handle CSV export
+        if request.GET.get('format') == 'csv':
+            response = HttpResponse(content_type='text/csv; charset=utf-8')
+            period_label = f"{year}-{month:02d}" if mode == 'month' else f"{year}"
+            response['Content-Disposition'] = f'attachment; filename="account_report_{period_label}.csv"'
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            writer.writerow([
+                'Account', 'Date', 'Tag', 'Description', 'Type',
+                'Internal', 'Original Currency', 'Original Amount',
+                f'Amount ({main_currency.code})', 'Reference'
+            ])
+            for key, acc_txs in txs_by_acc.items():
+                acc_name = accounts_by_id[key].name if key in accounts_by_id else '(No Account / Reconciliation)'
+                for tx in acc_txs:
+                    if tx_type_filter != 'all' and tx.transaction_type != tx_type_filter:
+                        continue
+                    mc_val = round(to_mc(tx), 2)
+                    signed_mc = mc_val if tx.transaction_type == '+' else -mc_val
+                    writer.writerow([
+                        acc_name,
+                        tx.date.strftime('%Y-%m-%d %H:%M'),
+                        tx.tag.name if tx.tag else '(Untagged)',
+                        tx.description or '',
+                        'Income' if tx.transaction_type == '+' else 'Expense',
+                        'Yes' if tx.internal else 'No',
+                        tx.from_account.currency.code if tx.from_account else main_currency.code,
+                        f"{tx.amount:.2f}",
+                        f"{signed_mc:.2f}",
+                        tx.reference or '',
+                    ])
+            return response
+
+        # Build structured per-account reports
+        account_reports = []
+        deviations = []
+        grand_income = Decimal('0')
+        grand_expense = Decimal('0')
+        total_tx_count = 0
+
+        global_monthly = {
+            m: {'month': m, 'name': name, 'short': short, 'income': Decimal('0'), 'expense': Decimal('0'), 'count': 0}
+            for m, name, short in self.MONTH_NAMES
+        }
+
+        for key, acc_txs in txs_by_acc.items():
+            acc_obj = accounts_by_id.get(key)
+            acc_name = acc_obj.name if acc_obj else '(No Account / Reconciliation)'
+            acc_currency = acc_obj.currency.code if acc_obj else main_currency.code
+            acc_native_bal = acc_obj.current_balance if acc_obj else None
+            acc_mc_bal = account_balance_mc.get(key)
+
+            income_txs = []
+            expense_txs = []
+            sum_in = Decimal('0')
+            sum_out = Decimal('0')
+
+            monthly_buckets = {
+                m: {'month': m, 'name': name, 'short': short, 'income': Decimal('0'), 'expense': Decimal('0'), 'count': 0, 'in_count': 0, 'out_count': 0}
+                for m, name, short in self.MONTH_NAMES
+            }
+
+            for tx in acc_txs:
+                mc_raw = to_mc(tx)
+                tx_entry = {
+                    'tx': tx,
+                    'mc_amount': round(mc_raw, 2),
+                    'month': tx.date.month,
+                }
+                mb = monthly_buckets[tx.date.month]
+                gb = global_monthly[tx.date.month]
+
+                if tx.transaction_type == '+':
+                    income_txs.append(tx_entry)
+                    sum_in += mc_raw
+                    mb['income'] += mc_raw
+                    mb['in_count'] += 1
+                    gb['income'] += mc_raw
+                else:
+                    expense_txs.append(tx_entry)
+                    sum_out += mc_raw
+                    mb['expense'] += mc_raw
+                    mb['out_count'] += 1
+                    gb['expense'] += mc_raw
+
+                mb['count'] += 1
+                gb['count'] += 1
+
+            total_in = round(sum_in, 2)
+            total_out = round(sum_out, 2)
+            net_flow = round(sum_in - sum_out, 2)
+            grand_income += sum_in
+            grand_expense += sum_out
+            tx_count = len(income_txs) + len(expense_txs)
+            total_tx_count += tx_count
+
+            baseline_avg = Decimal('0.00')
+            deviation_pct = None
+            z_score = None
+            monthly_breakdown = []
+            acc_anomalies = []
+
+            if mode == 'month':
+                active_prev = [v for v in baseline_exp_by_acc[key].values() if v > 0]
+                if active_prev:
+                    baseline_avg, base_std = self._calc_stats(active_prev)
+                    if baseline_avg > 0:
+                        deviation_pct = round(((total_out - baseline_avg) / baseline_avg) * Decimal('100'), 1)
+                    if base_std > 0:
+                        z_score = round((total_out - baseline_avg) / base_std, 2)
+
+                level, label, badge_class = self._classify_deviation(deviation_pct, z_score=z_score)
+                if level in ('high', 'moderate') and total_out > 0:
+                    deviations.append({
+                        'account_name': acc_name,
+                        'currency': acc_currency,
+                        'period': f"{self.MONTH_NAMES[month - 1][1]} {year}",
+                        'spent': total_out,
+                        'baseline': baseline_avg,
+                        'baseline_label': '3-month avg.',
+                        'pct': deviation_pct,
+                        'z_score': z_score,
+                        'level': level,
+                        'label': label,
+                        'badge_class': badge_class,
+                    })
+            else:
+                active_month_outs = [monthly_buckets[m]['expense'] for m in range(1, 13) if monthly_buckets[m]['expense'] > 0]
+                baseline_avg, year_std = self._calc_stats(active_month_outs)
+                max_dev_pct = None
+                max_z = None
+
+                for m in range(1, 13):
+                    mb = monthly_buckets[m]
+                    m_in = round(mb['income'], 2)
+                    m_out = round(mb['expense'], 2)
+                    m_net = round(mb['income'] - mb['expense'], 2)
+                    m_pct = round(((m_out - baseline_avg) / baseline_avg) * Decimal('100'), 1) if (baseline_avg > 0 and m_out > 0) else None
+                    m_z = round((m_out - baseline_avg) / year_std, 2) if (year_std > 0 and m_out > 0) else None
+                    m_level, m_label, m_badge = self._classify_deviation(m_pct, z_score=m_z) if m_out > 0 else ('normal', '-', 'badge-ghost')
+
+                    if m_pct is not None and (max_dev_pct is None or m_pct > max_dev_pct):
+                        max_dev_pct = m_pct
+                    if m_z is not None and (max_z is None or m_z > max_z):
+                        max_z = m_z
+
+                    if m_level in ('high', 'moderate') and m_out > 0:
+                        anom = {
+                            'account_name': acc_name,
+                            'currency': acc_currency,
+                            'period': f"{mb['name']} {year}",
+                            'month': m,
+                            'spent': m_out,
+                            'baseline': baseline_avg,
+                            'baseline_label': 'Yearly monthly avg.',
+                            'pct': m_pct,
+                            'z_score': m_z,
+                            'level': m_level,
+                            'label': m_label,
+                            'badge_class': m_badge,
+                        }
+                        acc_anomalies.append(anom)
+                        deviations.append(anom)
+
+                    monthly_breakdown.append({
+                        'month': m,
+                        'name': mb['name'],
+                        'short': mb['short'],
+                        'income': m_in,
+                        'expense': m_out,
+                        'net_flow': m_net,
+                        'count': mb['count'],
+                        'dev_pct': m_pct,
+                        'z_score': m_z,
+                        'level': m_level,
+                        'label': m_label,
+                        'badge_class': m_badge,
+                    })
+
+                deviation_pct = max_dev_pct
+                z_score = max_z
+                level = 'high' if any(a['level'] == 'high' for a in acc_anomalies) else ('moderate' if acc_anomalies else 'normal')
+                label = 'Spiky' if level == 'high' else ('Moderate' if level == 'moderate' else 'Stable')
+                badge_class = 'badge-error' if level == 'high' else ('badge-warning' if level == 'moderate' else 'badge-ghost')
+
+            if tx_type_filter == '+':
+                visible_in, visible_out = income_txs, []
+            elif tx_type_filter == '-':
+                visible_in, visible_out = [], expense_txs
+            else:
+                visible_in, visible_out = income_txs, expense_txs
+
+            account_reports.append({
+                'key': key,
+                'account': acc_obj,
+                'name': acc_name,
+                'currency': acc_currency,
+                'native_balance': acc_native_bal,
+                'balance_mc': acc_mc_bal,
+                'income_txs': visible_in,
+                'expense_txs': visible_out,
+                'total_in': total_in,
+                'total_out': total_out,
+                'net_flow': net_flow,
+                'tx_count': tx_count,
+                'baseline_avg': baseline_avg,
+                'deviation_pct': deviation_pct,
+                'z_score': z_score,
+                'dev_level': level,
+                'dev_label': label,
+                'dev_badge_class': badge_class,
+                'monthly_breakdown': monthly_breakdown,
+            })
+
+        account_reports.sort(key=lambda r: (r['tx_count'] > 0, r['total_out'] + r['total_in'], r['name'].lower()), reverse=True)
+        deviations.sort(key=lambda d: (d['level'] == 'high', float(d['pct'] or 0)), reverse=True)
+
+        # Global monthly summary (yearly mode)
+        global_monthly_summary = []
+        active_global_outs = [global_monthly[m]['expense'] for m in range(1, 13) if global_monthly[m]['expense'] > 0]
+        global_out_mean, global_out_std = self._calc_stats(active_global_outs)
+        for m in range(1, 13):
+            gb = global_monthly[m]
+            g_in = round(gb['income'], 2)
+            g_out = round(gb['expense'], 2)
+            g_net = round(gb['income'] - gb['expense'], 2)
+            g_pct = round(((g_out - global_out_mean) / global_out_mean) * Decimal('100'), 1) if (global_out_mean > 0 and g_out > 0) else None
+            g_z = round((g_out - global_out_mean) / global_out_std, 2) if (global_out_std > 0 and g_out > 0) else None
+            g_level, g_label, g_badge = self._classify_deviation(g_pct, z_score=g_z) if g_out > 0 else ('normal', '-', 'badge-ghost')
+            global_monthly_summary.append({
+                'month': m,
+                'name': gb['name'],
+                'short': gb['short'],
+                'income': g_in,
+                'expense': g_out,
+                'net_flow': g_net,
+                'count': gb['count'],
+                'dev_pct': g_pct,
+                'z_score': g_z,
+                'level': g_level,
+                'label': g_label,
+                'badge_class': g_badge,
+            })
+
+        grand_in_r = round(grand_income, 2)
+        grand_out_r = round(grand_expense, 2)
+        grand_net_r = round(grand_income - grand_expense, 2)
+        active_accounts_count = sum(1 for r in account_reports if r['tx_count'] > 0)
+
+        active_reports = [r for r in account_reports if r['tx_count'] > 0]
+        chart_data = {
+            'mode': mode,
+            'currency': main_currency.code,
+            'account_labels': [r['name'] for r in active_reports],
+            'account_incomes': [float(r['total_in']) for r in active_reports],
+            'account_expenses': [float(r['total_out']) for r in active_reports],
+            'account_net_flows': [float(r['net_flow']) for r in active_reports],
+            'month_labels': [m['short'] for m in global_monthly_summary],
+            'month_incomes': [float(m['income']) for m in global_monthly_summary],
+            'month_expenses': [float(m['expense']) for m in global_monthly_summary],
+            'month_net_flows': [float(m['net_flow']) for m in global_monthly_summary],
+            'month_avg_expense': float(global_out_mean),
+            'month_dev_pcts': [float(m['dev_pct']) if m['dev_pct'] is not None else 0.0 for m in global_monthly_summary],
+        }
+
+        # Historical external expense averages & health indicators across ALL accounts (read-only)
+        all_ext_exp_qs = Transaction.objects.select_related(
+            'from_account', 'from_account__currency', 'tag', 'exchange_rate'
+        ).filter(
+            Q(from_account__owner=request.user) | Q(user=request.user),
+            transaction_type='-',
+            hold=False,
+            internal=False,
+            opening=False,
+        ).exclude(from_account__visible=False)
+        all_ext_exp_list = list(all_ext_exp_qs)
+        to_mc_hist = self._build_tx_converter(all_ext_exp_list, main_currency_pk)
+
+        ext_global_months = {}
+        ext_global_total = Decimal('0')
+        ext_global_count = 0
+        ext_untagged_total = Decimal('0')
+        ext_untagged_count = 0
+        ext_by_acc = {}
+
+        for tx in all_ext_exp_list:
+            val = to_mc_hist(tx)
+            ym = (tx.date.year, tx.date.month)
+            ext_global_months[ym] = ext_global_months.get(ym, Decimal('0')) + val
+            ext_global_total += val
+            ext_global_count += 1
+            if not tx.tag_id:
+                ext_untagged_total += val
+                ext_untagged_count += 1
+
+            if tx.from_account_id:
+                akey = str(tx.from_account_id)
+                aname = tx.from_account.name
+                acode = tx.from_account.currency.code
+            else:
+                akey = '__none__'
+                aname = '(No Account / Reconciliation)'
+                acode = main_currency.code
+
+            entry = ext_by_acc.setdefault(akey, {'name': aname, 'currency': acode, 'total': Decimal('0'), 'count': 0, 'months': {}})
+            entry['total'] += val
+            entry['count'] += 1
+            entry['months'][ym] = entry['months'].get(ym, Decimal('0')) + val
+
+        ext_n_months = len(ext_global_months)
+        ext_global_month_vals = list(ext_global_months.values())
+        ext_overall_mean, ext_overall_std = self._calc_stats(ext_global_month_vals)
+        ext_overall_avg_month = round(ext_global_total / Decimal(ext_n_months), 2) if ext_n_months else Decimal('0.00')
+        ext_overall_avg_tx = round(ext_global_total / Decimal(ext_global_count), 2) if ext_global_count else Decimal('0.00')
+        ext_overall_median = self._calc_median(ext_global_month_vals)
+        ext_overall_cv = round((ext_overall_std / ext_overall_mean) * Decimal('100'), 1) if (ext_n_months >= 2 and ext_overall_mean > 0) else None
+        ext_overall_stab_label, ext_overall_stab_badge = self._stability(ext_overall_cv, ext_n_months)
+        ext_overall_runway = round(total_visible_balance / ext_overall_avg_month, 1) if ext_overall_avg_month > 0 else None
+
+        savings_rate = round(((period_ext_in_all - period_ext_out_all) / period_ext_in_all) * Decimal('100'), 1) if period_ext_in_all > 0 else None
+        untagged_pct = round((ext_untagged_total / ext_global_total) * Decimal('100'), 1) if ext_global_total > 0 else Decimal('0.0')
+        tagging_completeness = round(Decimal('100') - untagged_pct, 1) if ext_global_total > 0 else Decimal('100.0')
+
+        burn_rate_projection = None
+        if mode == 'month' and year == today.year and month == today.month and period_ext_out_all > 0:
+            days_in_month = calendar.monthrange(year, month)[1]
+            elapsed = max(today.day, 1)
+            burn_rate_projection = round((period_ext_out_all / Decimal(elapsed)) * Decimal(days_in_month), 2)
+
+        ext_account_averages = []
+        allowed_acc_keys = set(txs_by_acc.keys())
+        for akey, entry in ext_by_acc.items():
+            if selected_account_id and akey not in allowed_acc_keys:
+                continue
+            m_vals = list(entry['months'].values())
+            m_act = len(m_vals)
+            a_mean, a_std = self._calc_stats(m_vals)
+            a_med = self._calc_median(m_vals)
+            a_min = round(min(m_vals), 2) if m_vals else Decimal('0.00')
+            a_max = round(max(m_vals), 2) if m_vals else Decimal('0.00')
+            a_cv = round((a_std / a_mean) * Decimal('100'), 1) if (m_act >= 2 and a_mean > 0) else None
+            stab_label, stab_badge = self._stability(a_cv, m_act)
+            share_pct = round((entry['total'] / ext_global_total) * Decimal('100'), 1) if ext_global_total > 0 else Decimal('0.0')
+            avg_act = round(entry['total'] / Decimal(m_act), 2) if m_act else Decimal('0.00')
+            bal_mc = account_balance_mc.get(akey)
+            runway = round(bal_mc / avg_act, 1) if (bal_mc is not None and avg_act > 0) else None
+
+            ext_account_averages.append({
+                'name': entry['name'],
+                'currency': entry['currency'],
+                'balance_mc': round(bal_mc, 2) if bal_mc is not None else None,
+                'total': round(entry['total'], 2),
+                'share_pct': share_pct,
+                'count': entry['count'],
+                'active_months': m_act,
+                'avg_per_active_month': avg_act,
+                'avg_per_global_month': round(entry['total'] / Decimal(ext_n_months), 2) if ext_n_months else Decimal('0.00'),
+                'median_month': a_med,
+                'min_month': a_min,
+                'max_month': a_max,
+                'cv_pct': a_cv,
+                'stability_label': stab_label,
+                'stability_badge': stab_badge,
+                'avg_per_tx': round(entry['total'] / Decimal(entry['count']), 2) if entry['count'] else Decimal('0.00'),
+                'runway_months': runway,
+            })
+        ext_account_averages.sort(key=lambda r: r['avg_per_active_month'], reverse=True)
+
+        context = {
+            'mode': mode,
+            'year': year,
+            'month': month,
+            'month_name': self.MONTH_NAMES[month - 1][1],
+            'months': self.MONTH_NAMES,
+            'available_years': available_years,
+            'all_accounts': all_user_accounts,
+            'selected_account_id': selected_account_id,
+            'tx_type_filter': tx_type_filter,
+            'include_internal': include_internal,
+            'main_currency': main_currency,
+            'account_reports': account_reports,
+            'deviations': deviations,
+            'global_monthly_summary': global_monthly_summary,
+            'global_out_mean': global_out_mean,
+            'grand_income': grand_in_r,
+            'grand_expense': grand_out_r,
+            'grand_net_flow': grand_net_r,
+            'total_tx_count': total_tx_count,
+            'active_accounts_count': active_accounts_count,
+            'total_accounts_count': len(account_reports),
+            'total_visible_balance': total_visible_balance,
+            'internal_share_pct': internal_share_pct,
+            'period_internal_vol': round(period_internal_vol, 2),
+            'period_internal_count': period_internal_count,
+            'ext_global_total': round(ext_global_total, 2),
+            'ext_global_count': ext_global_count,
+            'ext_n_months': ext_n_months,
+            'ext_overall_avg_month': ext_overall_avg_month,
+            'ext_overall_avg_tx': ext_overall_avg_tx,
+            'ext_overall_median': ext_overall_median,
+            'ext_overall_cv': ext_overall_cv,
+            'ext_overall_stab_label': ext_overall_stab_label,
+            'ext_overall_stab_badge': ext_overall_stab_badge,
+            'ext_overall_runway': ext_overall_runway,
+            'ext_untagged_total': round(ext_untagged_total, 2),
+            'ext_untagged_count': ext_untagged_count,
+            'untagged_pct': untagged_pct,
+            'tagging_completeness': tagging_completeness,
+            'savings_rate': savings_rate,
+            'burn_rate_projection': burn_rate_projection,
+            'ext_account_averages': ext_account_averages,
             'chart_data': chart_data,
         }
         return render(request, self.template_name, context)
