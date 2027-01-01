@@ -1,6 +1,10 @@
 {% extends 'base.html' %}
 {% load widget_tweaks %}
 
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.2.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+
 {% block content %}
 <div class="space-y-6 py-4">
     <!-- Header Toolbar -->
@@ -10,8 +14,8 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                 Dashboard
             </a>
-            <h1 class="text-3xl font-extrabold text-white tracking-wide">Exchange Rates</h1>
-            <p class="text-xs text-gray-400">Track historic and active foreign currency exchange rates</p>
+            <h1 class="text-3xl font-extrabold text-white tracking-wide">Exchange Rates & Liquidity</h1>
+            <p class="text-xs text-gray-400">Evolución histórica entre monedas y liquidez disponible por divisa</p>
         </div>
 
         <div class="flex items-center gap-2">
@@ -31,6 +35,155 @@
         {% endfor %}
     </div>
     {% endif %}
+
+    <!-- Liquidity by Currency Section -->
+    <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-2xl space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h2 class="text-sm font-bold text-white uppercase tracking-wide">Liquidez por Moneda</h2>
+                <p class="text-[11px] text-gray-400">Cuentas visibles agrupadas por divisa · Total equivalente en {{main_currency.code}} con tasas activas</p>
+            </div>
+            <div class="bg-base-200/50 border border-white/10 px-4 py-2 rounded-2xl text-right">
+                <span class="text-[10px] uppercase tracking-wider text-gray-400 block font-semibold">Liquidez Total</span>
+                <span class="text-lg font-extrabold text-success font-mono">{{main_currency.code}} {{total_liquidity_mc|floatformat:2}}</span>
+            </div>
+        </div>
+
+        {% if liquidity_rows %}
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-center">
+            <div class="lg:col-span-2 overflow-x-auto">
+                <table class="table table-xs w-full text-center font-mono">
+                    <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
+                        <tr>
+                            <th class="text-left">Moneda</th>
+                            <th>Cuentas</th>
+                            <th class="text-right">Balance Nativo</th>
+                            <th class="text-right">Asignado</th>
+                            <th class="text-right">Disponible</th>
+                            <th class="text-right">Eq. {{main_currency.code}}</th>
+                            <th class="text-right">% Peso</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-xs">
+                        {% for row in liquidity_rows %}
+                        <tr class="hover:bg-base-100/30">
+                            <td class="text-left font-sans">
+                                <span class="badge badge-sm badge-primary font-bold font-mono mr-1">{{row.currency.code}}</span>
+                                <span class="text-gray-400 text-[11px]">{{row.currency.name}}</span>
+                            </td>
+                            <td class="text-gray-400">{{row.accounts_count}}</td>
+                            <td class="text-right text-white font-bold">{{row.currency.code}} {{row.balance_native|floatformat:2}}</td>
+                            <td class="text-right text-gray-300">{{row.assigned_native|floatformat:2}}</td>
+                            <td class="text-right {% if row.available_native < 0 %}text-error{% else %}text-warning{% endif %}">{{row.available_native|floatformat:2}}</td>
+                            <td class="text-right text-success font-bold">{{main_currency.code}} {{row.balance_mc|floatformat:2}}</td>
+                            <td class="text-right">
+                                <span class="text-gray-200 font-bold">{{row.share_pct}}%</span>
+                                <div class="w-16 bg-base-300 rounded-full h-1.5 ml-auto mt-0.5 overflow-hidden">
+                                    <div class="bg-primary h-1.5 rounded-full" style="width: {{row.share_pct}}%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="h-56 relative">
+                <canvas id="liquidityChart"></canvas>
+            </div>
+        </div>
+        {% else %}
+        <p class="text-xs text-gray-400 italic text-center py-4">No tienes cuentas visibles con balance registrado.</p>
+        {% endif %}
+    </div>
+
+    <!-- Historical Exchange Rate Evolution Chart -->
+    <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-2xl space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+                <h2 class="text-sm font-bold text-white uppercase tracking-wide">Evolución Histórica entre Monedas</h2>
+                <p id="pair-subtitle" class="text-[11px] text-gray-400">Cargando serie histórica...</p>
+            </div>
+
+            <div class="flex flex-wrap items-end gap-2">
+                <div>
+                    <label for="hist-c2" class="label text-[10px] uppercase font-semibold text-gray-400 py-0.5">1 Unidad de</label>
+                    <select id="hist-c2" class="select select-bordered select-sm rounded-xl bg-base-100/50 text-white font-mono">
+                        {% for c in currencies %}
+                        <option value="{{c.pk}}" {% if c.pk == default_c2_pk %}selected{% endif %}>{{c.code}} — {{c.name}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="button" onclick="swapCurrencies()" class="btn btn-sm btn-ghost border border-white/10 rounded-xl px-2.5 text-primary hover:bg-primary/10" title="Invertir par">
+                    ⇄
+                </button>
+
+                <div>
+                    <label for="hist-c1" class="label text-[10px] uppercase font-semibold text-gray-400 py-0.5">Expresada en</label>
+                    <select id="hist-c1" class="select select-bordered select-sm rounded-xl bg-base-100/50 text-white font-mono">
+                        {% for c in currencies %}
+                        <option value="{{c.pk}}" {% if c.pk == default_c1_pk %}selected{% endif %}>{{c.code}} — {{c.name}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="hist-from" class="label text-[10px] uppercase font-semibold text-gray-400 py-0.5">Desde</label>
+                    <input type="date" id="hist-from" class="input input-bordered input-sm rounded-xl bg-base-100/50 text-white font-mono">
+                </div>
+
+                <div>
+                    <label for="hist-until" class="label text-[10px] uppercase font-semibold text-gray-400 py-0.5">Hasta</label>
+                    <input type="date" id="hist-until" class="input input-bordered input-sm rounded-xl bg-base-100/50 text-white font-mono">
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Date Range Buttons -->
+        <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[10px] uppercase text-gray-500 font-semibold mr-1">Rango rápido:</span>
+            <button type="button" onclick="setRange(30)" class="btn btn-xs btn-ghost border border-white/10 rounded-lg">1M</button>
+            <button type="button" onclick="setRange(90)" class="btn btn-xs btn-ghost border border-white/10 rounded-lg">3M</button>
+            <button type="button" onclick="setRange(180)" class="btn btn-xs btn-ghost border border-white/10 rounded-lg">6M</button>
+            <button type="button" onclick="setRange(365)" class="btn btn-xs btn-ghost border border-white/10 rounded-lg">1A</button>
+            <button type="button" onclick="setRange(0)" class="btn btn-xs btn-ghost border border-white/10 rounded-lg">Todo</button>
+        </div>
+
+        <!-- Pair KPI Stats -->
+        <div id="hist-stats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center font-mono">
+            <div class="bg-base-200/40 rounded-2xl p-2.5 border border-white/5">
+                <span class="text-[10px] text-gray-400 font-sans block">Última Tasa</span>
+                <span id="stat-last" class="text-sm font-extrabold text-white">-</span>
+            </div>
+            <div class="bg-base-200/40 rounded-2xl p-2.5 border border-white/5">
+                <span class="text-[10px] text-gray-400 font-sans block">Tasa Inicial</span>
+                <span id="stat-first" class="text-sm font-bold text-gray-300">-</span>
+            </div>
+            <div class="bg-base-200/40 rounded-2xl p-2.5 border border-white/5">
+                <span class="text-[10px] text-gray-400 font-sans block">Variación %</span>
+                <span id="stat-change" class="text-sm font-extrabold text-info">-</span>
+            </div>
+            <div class="bg-base-200/40 rounded-2xl p-2.5 border border-white/5">
+                <span class="text-[10px] text-gray-400 font-sans block">Mínimo</span>
+                <span id="stat-min" class="text-sm font-bold text-success">-</span>
+            </div>
+            <div class="bg-base-200/40 rounded-2xl p-2.5 border border-white/5">
+                <span class="text-[10px] text-gray-400 font-sans block">Máximo</span>
+                <span id="stat-max" class="text-sm font-bold text-error">-</span>
+            </div>
+            <div class="bg-base-200/40 rounded-2xl p-2.5 border border-white/5">
+                <span class="text-[10px] text-gray-400 font-sans block">Promedio</span>
+                <span id="stat-avg" class="text-sm font-bold text-warning">-</span>
+            </div>
+        </div>
+
+        <div class="h-72 relative">
+            <canvas id="rateHistoryChart"></canvas>
+            <div id="hist-empty" class="hidden absolute inset-0 flex items-center justify-center bg-base-200/40 rounded-2xl text-xs text-gray-400">
+                No hay registros para la selección actual.
+            </div>
+        </div>
+    </div>
 
     <!-- Filter Drawer -->
     <div class="collapse collapse-arrow glass-card rounded-2xl border border-white/10">
@@ -97,7 +250,179 @@
     </div>
 </div>
 
+{{ liquidity_chart_data|json_script:"liquidity-chart-data" }}
+
 <script>
+  const HISTORY_API_URL = "{% url 'exchange_rate_history_api' %}";
+  let rateChart = null;
+
+  (function initLiquidityChart() {
+    const el = document.getElementById('liquidity-chart-data');
+    const canvas = document.getElementById('liquidityChart');
+    if (!el || !canvas) return;
+    const d = JSON.parse(el.textContent);
+    if (!d.labels || d.labels.length === 0) return;
+
+    const palette = ['#22c55e', '#3b82f6', '#f59e0b', '#a855f7', '#06b6d4', '#ef4444', '#ec4899'];
+    new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: d.labels,
+        datasets: [{
+          data: d.values,
+          backgroundColor: d.labels.map((_, i) => palette[i % palette.length]),
+          borderWidth: 1,
+          borderColor: 'rgba(15,23,42,0.85)',
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 }, boxWidth: 12 } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const idx = ctx.dataIndex;
+                return `${d.labels[idx]}: ${d.currency} ${ctx.raw.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} (${d.native[idx]})`;
+              }
+            }
+          }
+        }
+      }
+    });
+  })();
+
+  function formatRate(val) {
+    if (val === null || val === undefined) return '-';
+    if (Math.abs(val) < 0.01) return val.toFixed(6);
+    if (Math.abs(val) < 10) return val.toFixed(4);
+    return val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  }
+
+  function setRange(days) {
+    const fromEl = document.getElementById('hist-from');
+    const untilEl = document.getElementById('hist-until');
+    if (!days) {
+      fromEl.value = '';
+      untilEl.value = '';
+    } else {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - days);
+      fromEl.value = start.toISOString().slice(0, 10);
+      untilEl.value = end.toISOString().slice(0, 10);
+    }
+    loadRateHistory();
+  }
+
+  function swapCurrencies() {
+    const c1 = document.getElementById('hist-c1');
+    const c2 = document.getElementById('hist-c2');
+    const tmp = c1.value;
+    c1.value = c2.value;
+    c2.value = tmp;
+    loadRateHistory();
+  }
+
+  async function loadRateHistory() {
+    const c1 = document.getElementById('hist-c1').value;
+    const c2 = document.getElementById('hist-c2').value;
+    const dFrom = document.getElementById('hist-from').value;
+    const dUntil = document.getElementById('hist-until').value;
+    const subtitle = document.getElementById('pair-subtitle');
+    const emptyEl = document.getElementById('hist-empty');
+
+    const params = new URLSearchParams({ currency1: c1, currency2: c2 });
+    if (dFrom) params.set('date_from', dFrom);
+    if (dUntil) params.set('date_until', dUntil);
+
+    try {
+      const resp = await fetch(`${HISTORY_API_URL}?${params.toString()}`);
+      const data = await resp.json();
+      if (!data.success) {
+        subtitle.textContent = data.error || 'Error cargando histórico.';
+        return;
+      }
+
+      const c1Code = data.currency1.code;
+      const c2Code = data.currency2.code;
+
+      if (!data.points || data.points.length === 0) {
+        emptyEl.textContent = data.message || `No hay registros para 1 ${c2Code} en ${c1Code} en este rango.`;
+        emptyEl.classList.remove('hidden');
+        subtitle.textContent = `1 ${c2Code} en ${c1Code} · Sin datos en el rango`;
+        ['stat-last', 'stat-first', 'stat-change', 'stat-min', 'stat-max', 'stat-avg'].forEach(id => {
+          document.getElementById(id).textContent = '-';
+        });
+        if (rateChart) {
+          rateChart.destroy();
+          rateChart = null;
+        }
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      const s = data.stats;
+      subtitle.textContent = `1 ${c2Code} expresado en ${c1Code} · ${s.count} puntos (${s.first_date} → ${s.last_date})`;
+
+      document.getElementById('stat-last').textContent = `${formatRate(s.last_rate)} ${c1Code}`;
+      document.getElementById('stat-first').textContent = `${formatRate(s.first_rate)} ${c1Code}`;
+      const chgEl = document.getElementById('stat-change');
+      chgEl.textContent = `${s.change_pct > 0 ? '+' : ''}${s.change_pct}%`;
+      chgEl.className = `text-sm font-extrabold ${s.change_pct > 0 ? 'text-error' : s.change_pct < 0 ? 'text-success' : 'text-gray-300'}`;
+      document.getElementById('stat-min').textContent = `${formatRate(s.min_rate)}`;
+      document.getElementById('stat-max').textContent = `${formatRate(s.max_rate)}`;
+      document.getElementById('stat-avg').textContent = `${formatRate(s.avg_rate)}`;
+
+      const ctx = document.getElementById('rateHistoryChart');
+      if (rateChart) rateChart.destroy();
+      rateChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.points.map(p => p.date),
+          datasets: [{
+            label: `1 ${c2Code} = X ${c1Code}`,
+            data: data.points.map(p => p.rate),
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.14)',
+            borderWidth: 2,
+            pointRadius: data.points.length > 80 ? 0 : 2.5,
+            pointHoverRadius: 5,
+            tension: 0.25,
+            fill: true,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (c) => `1 ${c2Code} = ${formatRate(c.raw)} ${c1Code}`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#9ca3af', maxTicksLimit: 12 }, grid: { color: 'rgba(255,255,255,0.06)' } },
+            y: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.06)' } }
+          }
+        }
+      });
+    } catch (e) {
+      subtitle.textContent = `Error al consultar histórico: ${e.message}`;
+    }
+  }
+
+  ['hist-c1', 'hist-c2', 'hist-from', 'hist-until'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', loadRateHistory);
+  });
+
+  document.addEventListener('DOMContentLoaded', loadRateHistory);
+
   document.body.addEventListener('htmx:beforeRequest', function(evt) {
     document.body.style.opacity = 0.5;
   });

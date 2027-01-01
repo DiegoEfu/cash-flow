@@ -149,7 +149,7 @@
                             <span class="badge badge-warning badge-xs ml-1 font-sans">On Hold</span>
                             {% endif %}
                         </td>
-                        <td data-tip="{{transaction.transaction.tag|default:''}}" class="font-medium text-white max-w-[200px] truncate {% if transaction.transaction.tag %}tooltip tooltip-top cursor-help{% endif %}">
+                        <td data-tip="{{transaction.transaction.tag|default:''}}" class="font-medium text-white max-w-[200px]  {% if transaction.transaction.tag %}tooltip tooltip-top cursor-help{% endif %}">
                             {{transaction.transaction.description|default:'-'}}
                         </td>
                         <td>

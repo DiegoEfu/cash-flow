@@ -104,6 +104,7 @@ urlpatterns = [
 
     # EXCHANGE RATE VIEWS
     path('exchange-rate/', ExchangeRateListView.as_view(), name="exchange_rate_list"),
+    path('exchange-rate/history/', exchange_rate_history_api, name="exchange_rate_history_api"),
     path('exchange-rate/update/', UpdateExchangeRatesView.as_view(), name="update_exchange_rates"),
     path('exchange-rate/fetch-bcv/', fetch_bcv_rates, name="fetch_bcv_rates"),
 ]

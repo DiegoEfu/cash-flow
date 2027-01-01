@@ -531,9 +531,9 @@
                     {% for item in rep.income_txs %}
                     <tr class="hover:bg-base-100/20 tx-row">
                       <td class="whitespace-nowrap text-gray-300">{{item.tx.date|date:"Y-m-d"}}</td>
-                      <td class="font-sans max-w-[180px] truncate" title="{{item.tx.from_account.name}} — {{item.tx.description|default:''}}">
+                      <td class="font-sans max-w-[180px] " title="{{item.tx.from_account.name}} — {{item.tx.description|default:''}}">
                         <span class="text-primary font-semibold">{{item.tx.from_account.name|default:'-'}}</span>
-                        <span class="text-gray-400 block text-[10px] truncate">{{item.tx.description|default:'-'}}</span>
+                        <span class="text-gray-400 block text-[10px] ">{{item.tx.description|default:'-'}}</span>
                       </td>
                       <td class="text-right text-gray-400 whitespace-nowrap">{{item.tx.from_account.currency.code|default:main_currency.code}} {{item.tx.amount}}</td>
                       <td class="text-right text-success font-bold whitespace-nowrap">+{{item.mc_amount|floatformat:2}}</td>
@@ -575,9 +575,9 @@
                     {% for item in rep.expense_txs %}
                     <tr class="hover:bg-base-100/20 tx-row">
                       <td class="whitespace-nowrap text-gray-300">{{item.tx.date|date:"Y-m-d"}}</td>
-                      <td class="font-sans max-w-[180px] truncate" title="{{item.tx.from_account.name}} — {{item.tx.description|default:''}}">
+                      <td class="font-sans max-w-[180px] " title="{{item.tx.from_account.name}} — {{item.tx.description|default:''}}">
                         <span class="text-primary font-semibold">{{item.tx.from_account.name|default:'-'}}</span>
-                        <span class="text-gray-400 block text-[10px] truncate">{{item.tx.description|default:'-'}}</span>
+                        <span class="text-gray-400 block text-[10px] ">{{item.tx.description|default:'-'}}</span>
                       </td>
                       <td class="text-right text-gray-400 whitespace-nowrap">{{item.tx.from_account.currency.code|default:main_currency.code}} {{item.tx.amount}}</td>
                       <td class="text-right text-error font-bold whitespace-nowrap">-{{item.mc_amount|floatformat:2}}</td>

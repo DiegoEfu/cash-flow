@@ -2973,7 +2973,182 @@ class ExchangeRateListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['filter'] = self.filter_class(self.get_filter_params(), queryset=self.get_queryset())
+        currencies = list(Currency.objects.all().order_by('code'))
+        context['currencies'] = currencies
+
+        # Default historical pair: VES per 1 USD (or user's main currency)
+        main_currency = self.request.user.main_currency.currency
+        ves = next((c for c in currencies if c.code == 'VES'), None)
+        usd = next((c for c in currencies if c.code == 'USD'), None)
+        default_c2 = usd or main_currency
+        default_c1 = ves if (ves and ves != default_c2) else next((c for c in currencies if c != default_c2), default_c2)
+        context['default_c1_pk'] = default_c1.pk if default_c1 else ''
+        context['default_c2_pk'] = default_c2.pk if default_c2 else ''
+        context['main_currency'] = main_currency
+
+        # User liquidity grouped by currency (visible accounts only, read-only)
+        exchange_rates = get_current_exchange_rates()
+        user_accounts = list(
+            Account.objects.filter(owner=self.request.user, visible=True)
+            .select_related('currency')
+            .annotate(assigned_total=Coalesce(Sum('accounts_money_tags__amount'), Decimal('0.00')))
+        )
+
+        liq_map = {}
+        for acc in user_accounts:
+            c = acc.currency
+            entry = liq_map.setdefault(c.pk, {
+                'currency': c,
+                'balance_native': Decimal('0.00'),
+                'assigned_native': Decimal('0.00'),
+                'accounts_count': 0,
+            })
+            entry['balance_native'] += Decimal(acc.current_balance or 0)
+            entry['assigned_native'] += Decimal(acc.assigned_total or 0)
+            entry['accounts_count'] += 1
+
+        liquidity_rows = []
+        total_liquidity_mc = Decimal('0.00')
+        for c_pk, entry in liq_map.items():
+            bal_mc = convert_all([{'total': entry['balance_native'], 'currency': c_pk}], main_currency.pk, exchange_rates)
+            assigned_mc = convert_all([{'total': entry['assigned_native'], 'currency': c_pk}], main_currency.pk, exchange_rates)
+            avail_native = entry['balance_native'] - entry['assigned_native']
+            total_liquidity_mc += bal_mc
+            liquidity_rows.append({
+                'currency': entry['currency'],
+                'accounts_count': entry['accounts_count'],
+                'balance_native': round(entry['balance_native'], 2),
+                'assigned_native': round(entry['assigned_native'], 2),
+                'available_native': round(avail_native, 2),
+                'balance_mc': bal_mc,
+                'assigned_mc': assigned_mc,
+                'available_mc': bal_mc - assigned_mc,
+            })
+
+        # Compute consistent grand total using unrounded grouped conversion
+        total_liquidity_mc = convert_all(
+            [{'total': e['balance_native'], 'currency': c_pk} for c_pk, e in liq_map.items()],
+            main_currency.pk,
+            exchange_rates,
+        )
+        for row in liquidity_rows:
+            row['share_pct'] = round((row['balance_mc'] / total_liquidity_mc) * Decimal('100'), 1) if total_liquidity_mc > 0 else Decimal('0.0')
+
+        liquidity_rows.sort(key=lambda r: r['balance_mc'], reverse=True)
+        context['liquidity_rows'] = liquidity_rows
+        context['total_liquidity_mc'] = total_liquidity_mc
+        context['liquidity_chart_data'] = {
+            'currency': main_currency.code,
+            'labels': [r['currency'].code for r in liquidity_rows if r['balance_mc'] > 0],
+            'values': [float(r['balance_mc']) for r in liquidity_rows if r['balance_mc'] > 0],
+            'native': [f"{r['currency'].code} {r['balance_native']:,.2f}" for r in liquidity_rows if r['balance_mc'] > 0],
+        }
         return context
+
+
+@login_required
+def exchange_rate_history_api(request):
+    """
+    Read-only JSON endpoint returning the deduplicated chronological exchange rate history
+    between two selected currencies (1 currency2 = rate * currency1), plus summary stats.
+    """
+    c1_pk = request.GET.get('currency1')
+    c2_pk = request.GET.get('currency2')
+    if not c1_pk or not c2_pk:
+        return JsonResponse({'success': False, 'error': 'Please select both currencies.'}, status=400)
+
+    try:
+        c1 = Currency.objects.get(pk=c1_pk)
+        c2 = Currency.objects.get(pk=c2_pk)
+    except (Currency.DoesNotExist, ValueError):
+        return JsonResponse({'success': False, 'error': 'Invalid currency selection.'}, status=400)
+
+    if c1.pk == c2.pk:
+        return JsonResponse({
+            'success': True,
+            'currency1': {'id': c1.pk, 'code': c1.code, 'name': c1.name},
+            'currency2': {'id': c2.pk, 'code': c2.code, 'name': c2.name},
+            'points': [],
+            'stats': None,
+            'message': 'Select two different currencies to compare.',
+        })
+
+    qs = ExchangeRate.objects.filter(currency1=c1, currency2=c2)
+    date_from = request.GET.get('date_from')
+    date_until = request.GET.get('date_until')
+    if date_from:
+        qs = qs.filter(date__gte=date_from)
+    if date_until:
+        qs = qs.filter(date__lte=date_until)
+
+    # Deduplicate to one deterministic point per date (latest active/id on that date)
+    rows = qs.order_by('-date', '-active', '-id').values('date', 'exchange_rate', 'active')
+    by_date = {}
+    for row in rows:
+        d_str = row['date'].strftime('%Y-%m-%d')
+        if d_str not in by_date:
+            by_date[d_str] = row
+
+    sorted_dates = sorted(by_date.keys())
+    points = [
+        {'date': d, 'rate': float(by_date[d]['exchange_rate']), 'active': by_date[d]['active']}
+        for d in sorted_dates
+    ]
+
+    if not points:
+        # Fallback: invert reverse pair (currency2 -> currency1) if direct pair has no rows
+        rev_qs = ExchangeRate.objects.filter(currency1=c2, currency2=c1)
+        if date_from:
+            rev_qs = rev_qs.filter(date__gte=date_from)
+        if date_until:
+            rev_qs = rev_qs.filter(date__lte=date_until)
+        rev_rows = rev_qs.order_by('-date', '-active', '-id').values('date', 'exchange_rate', 'active')
+        for row in rev_rows:
+            if not row['exchange_rate']:
+                continue
+            d_str = row['date'].strftime('%Y-%m-%d')
+            if d_str not in by_date:
+                by_date[d_str] = {
+                    'date': row['date'],
+                    'exchange_rate': Decimal('1') / Decimal(row['exchange_rate']),
+                    'active': row['active'],
+                }
+        sorted_dates = sorted(by_date.keys())
+        points = [
+            {'date': d, 'rate': round(float(by_date[d]['exchange_rate']), 6), 'active': by_date[d]['active']}
+            for d in sorted_dates
+        ]
+
+    stats = None
+    if points:
+        rates = [Decimal(str(by_date[d]['exchange_rate'])) for d in sorted_dates]
+        first_rate = rates[0]
+        last_rate = rates[-1]
+        min_rate = min(rates)
+        max_rate = max(rates)
+        avg_rate = sum(rates, Decimal('0')) / Decimal(len(rates))
+        change_abs = last_rate - first_rate
+        change_pct = ((change_abs / first_rate) * Decimal('100')) if first_rate > 0 else Decimal('0')
+        stats = {
+            'count': len(points),
+            'first_date': sorted_dates[0],
+            'last_date': sorted_dates[-1],
+            'first_rate': round(float(first_rate), 6),
+            'last_rate': round(float(last_rate), 6),
+            'min_rate': round(float(min_rate), 6),
+            'max_rate': round(float(max_rate), 6),
+            'avg_rate': round(float(avg_rate), 6),
+            'change_abs': round(float(change_abs), 6),
+            'change_pct': round(float(change_pct), 2),
+        }
+
+    return JsonResponse({
+        'success': True,
+        'currency1': {'id': c1.pk, 'code': c1.code, 'name': c1.name},
+        'currency2': {'id': c2.pk, 'code': c2.code, 'name': c2.name},
+        'points': points,
+        'stats': stats,
+    })
 
 def calculate_all_users_balances():
     """
