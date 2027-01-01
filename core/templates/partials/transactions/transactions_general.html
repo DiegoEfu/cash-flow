@@ -14,7 +14,15 @@
             <p class="text-xs text-gray-400 font-mono">{% trans "Total Balance" %}: <span class="text-success font-bold text-base ml-1">{{main_currency}} {{current_balance}}</span></p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 flex-wrap justify-center">
+            <label for="export-period-modal" class="btn btn-sm btn-outline border-success/40 text-success hover:bg-success/20 rounded-xl font-semibold gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                {% trans "Export PDF / XLSX" %}
+            </label>
+            <a href="{% url 'account_cash_flow_report' %}" class="btn btn-sm btn-outline border-info/40 text-info hover:bg-info/20 rounded-xl font-semibold gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                {% trans "Cash Flow Report" %}
+            </a>
             <a href="{% url 'historic_balance_list' %}" class="btn btn-sm btn-primary rounded-xl font-semibold shadow-lg shadow-primary/25 hover:shadow-primary/40 gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 {% trans "Historic Balances" %}
@@ -92,6 +100,7 @@
           <div class="collapse-content pt-2 flex flex-wrap gap-2">
             <label for="month-modal" class="btn btn-sm btn-primary rounded-xl font-medium">{% trans "Monthly Report (PDF)" %}</label>
             <label for="year-modal" class="btn btn-sm btn-warning rounded-xl font-medium">{% trans "Yearly Report (PDF)" %}</label>
+            <label for="export-period-modal" class="btn btn-sm btn-success rounded-xl font-medium cursor-pointer">{% trans "Detailed Period (PDF / XLSX)" %}</label>
           </div>
         </div>
     </div>
@@ -175,6 +184,75 @@
     <div id="loading-bars" class="htmx-indicator indicator-style">
       <span class="loading loading-bars loading-lg text-primary"></span>
     </div>
+</div>
+
+<input type="checkbox" id="export-period-modal" class="modal-toggle" />
+<div class="modal">
+  <div class="modal-box glass-card rounded-3xl p-6 border border-white/10 max-w-lg">
+    <form action="{% url 'detailed_transactions_export' %}" method="get" target="_blank" class="space-y-4">
+      <input type="hidden" name="submitted" value="1">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-white">{% trans "Export All Transactions" %}</h3>
+        <label for="export-period-modal" class="btn btn-sm btn-circle btn-ghost">✕</label>
+      </div>
+      <p class="text-xs text-gray-400">{% trans "Exports every individual transaction in the selected range with native currency, historical rate, and main-currency equivalent for external analysis." %}</p>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="label text-xs font-semibold text-gray-300">{% trans "From Date" %}</label>
+          <input type="date" name="date_from" value="{{default_date_from}}" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 text-white" required>
+        </div>
+        <div>
+          <label class="label text-xs font-semibold text-gray-300">{% trans "Until Date" %}</label>
+          <input type="date" name="date_until" value="{{default_date_until}}" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 text-white" required>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="label text-xs font-semibold text-gray-300">{% trans "Account" %}</label>
+          <select name="account" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+            <option value="">{% trans "All visible accounts" %}</option>
+            {% for a in all_accounts %}<option value="{{a.pk}}">{{a.name}} ({{a.currency.code}})</option>{% endfor %}
+            <option value="__none__">{% trans "(No Account / Reconciliation)" %}</option>
+          </select>
+        </div>
+        <div>
+          <label class="label text-xs font-semibold text-gray-300">{% trans "Tag" %}</label>
+          <select name="tag" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+            <option value="">{% trans "All tags" %}</option>
+            {% for t in all_tags %}<option value="{{t.pk}}">{{t.name}}</option>{% endfor %}
+            <option value="__none__">{% trans "(Untagged)" %}</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="label text-xs font-semibold text-gray-300">{% trans "Type" %}</label>
+        <select name="transaction_type" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+          <option value="all">{% trans "Income & Expenses" %}</option>
+          <option value="+">{% trans "Income Only (+)" %}</option>
+          <option value="-">{% trans "Expenses Only (-)" %}</option>
+        </select>
+      </div>
+      <div class="flex flex-wrap gap-4 text-xs text-gray-300 pt-1">
+        <label class="cursor-pointer flex items-center gap-2">
+          <input type="checkbox" name="include_internal" class="checkbox checkbox-xs checkbox-primary" checked>
+          {% trans "Include internal" %}
+        </label>
+        <label class="cursor-pointer flex items-center gap-2">
+          <input type="checkbox" name="include_hold" class="checkbox checkbox-xs checkbox-warning" checked>
+          {% trans "Include on hold" %}
+        </label>
+        <label class="cursor-pointer flex items-center gap-2">
+          <input type="checkbox" name="include_opening" class="checkbox checkbox-xs checkbox-info" checked>
+          {% trans "Include opening" %}
+        </label>
+      </div>
+      <div class="modal-action flex-wrap gap-2">
+        <button type="submit" name="format" value="xlsx" class="btn btn-sm btn-success rounded-xl px-5 font-semibold">{% trans "Download XLSX (Excel)" %}</button>
+        <button type="submit" name="format" value="pdf" class="btn btn-sm btn-primary rounded-xl px-5 font-semibold">{% trans "Download PDF" %}</button>
+        <label for="export-period-modal" class="btn btn-sm btn-ghost rounded-xl">{% trans "Close" %}</label>
+      </div>
+    </form>
+  </div>
 </div>
 
 <!-- Dynamic Transaction Detail Modal Container -->

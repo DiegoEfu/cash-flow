@@ -49,6 +49,9 @@
             <a hx-get="{% url 'tag_assignment' pk=account.pk %}" hx-target="main" class="btn btn-sm btn-ghost border border-white/10 rounded-xl font-semibold gap-1">
                 {% trans "Assign Tags" %}
             </a>
+            <a href="{% url 'account_cash_flow_report' %}?account={{account.pk}}" class="btn btn-sm btn-outline border-info/40 text-info hover:bg-info/20 rounded-xl font-semibold gap-1">
+                {% trans "Indicators" %}
+            </a>
         </div>
     </div>
 
@@ -118,6 +121,7 @@
             <div class="collapse-content pt-2 space-y-2">
                 <label for="month-modal" class="btn btn-xs btn-primary w-full rounded-xl">{% trans "Monthly PDF" %}</label>
                 <label for="year-modal" class="btn btn-xs btn-warning w-full rounded-xl">{% trans "Yearly PDF" %}</label>
+                <label for="export-period-modal" class="btn btn-xs btn-success w-full rounded-xl cursor-pointer">{% trans "Detailed Period (PDF / XLSX)" %}</label>
             </div>
         </div>
     </div>
@@ -208,6 +212,58 @@
       <span class="loading loading-bars loading-lg text-primary"></span>
     </div>
     <input type="hidden" name="account" id="account" value="{{account.id}}">
+</div>
+
+<input type="checkbox" id="export-period-modal" class="modal-toggle" />
+<div class="modal">
+  <div class="modal-box glass-card rounded-3xl p-6 border border-white/10 max-w-lg">
+    <form action="{% url 'detailed_transactions_export' %}" method="get" target="_blank" class="space-y-4">
+      <input type="hidden" name="submitted" value="1">
+      <input type="hidden" name="account" value="{{account.pk}}">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-white">{% blocktrans with name=account.name %}Export {{name}} Transactions{% endblocktrans %}</h3>
+        <label for="export-period-modal" class="btn btn-sm btn-circle btn-ghost">✕</label>
+      </div>
+      <p class="text-xs text-gray-400">{% trans "Exports every transaction for this account in the selected date range with historical rate and main-currency equivalent." %}</p>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="label text-xs font-semibold text-gray-300">{% trans "From Date" %}</label>
+          <input type="date" name="date_from" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 text-white" required>
+        </div>
+        <div>
+          <label class="label text-xs font-semibold text-gray-300">{% trans "Until Date" %}</label>
+          <input type="date" name="date_until" class="input input-bordered input-sm w-full rounded-xl bg-base-100/50 text-white" required>
+        </div>
+      </div>
+      <div>
+        <label class="label text-xs font-semibold text-gray-300">{% trans "Type" %}</label>
+        <select name="transaction_type" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+          <option value="all">{% trans "Income & Expenses" %}</option>
+          <option value="+">{% trans "Income Only (+)" %}</option>
+          <option value="-">{% trans "Expenses Only (-)" %}</option>
+        </select>
+      </div>
+      <div class="flex flex-wrap gap-4 text-xs text-gray-300 pt-1">
+        <label class="cursor-pointer flex items-center gap-2">
+          <input type="checkbox" name="include_internal" class="checkbox checkbox-xs checkbox-primary" checked>
+          {% trans "Include internal" %}
+        </label>
+        <label class="cursor-pointer flex items-center gap-2">
+          <input type="checkbox" name="include_hold" class="checkbox checkbox-xs checkbox-warning" checked>
+          {% trans "Include on hold" %}
+        </label>
+        <label class="cursor-pointer flex items-center gap-2">
+          <input type="checkbox" name="include_opening" class="checkbox checkbox-xs checkbox-info" checked>
+          {% trans "Include opening" %}
+        </label>
+      </div>
+      <div class="modal-action flex-wrap gap-2">
+        <button type="submit" name="format" value="xlsx" class="btn btn-sm btn-success rounded-xl px-5 font-semibold">{% trans "Download XLSX (Excel)" %}</button>
+        <button type="submit" name="format" value="pdf" class="btn btn-sm btn-primary rounded-xl px-5 font-semibold">{% trans "Download PDF" %}</button>
+        <label for="export-period-modal" class="btn btn-sm btn-ghost rounded-xl">{% trans "Close" %}</label>
+      </div>
+    </form>
+  </div>
 </div>
 
 <!-- Dynamic Transaction Detail Modal Container -->

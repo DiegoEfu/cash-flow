@@ -17,4 +17,5 @@ urlpatterns = [
    
    path('tag_report/', tag_report, name='tag_report'),
    path('balance_report/', current_balances_accounts, name='balance_report'),
+   path('detailed_transactions_export/', detailed_transactions_export, name='detailed_transactions_export'),
 ]
