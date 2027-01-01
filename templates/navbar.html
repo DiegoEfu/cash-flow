@@ -33,6 +33,11 @@
           <li>
             <a href="{% url 'exchange_rate_list' %}" class="block py-2 px-4 rounded-xl text-gray-300 hover:text-white hover:bg-primary/15 transition-all">Rates</a>
           </li>
+          {% if request.user.is_superuser %}
+          <li>
+            <a href="{% url 'admin_user_list' %}" class="block py-2 px-4 rounded-xl text-warning hover:text-white hover:bg-warning/15 transition-all font-semibold">Users</a>
+          </li>
+          {% endif %}
           <li class="ml-2">
             <details class="dropdown dropdown-end">
               <summary class="btn btn-sm btn-ghost border border-white/10 hover:border-primary/40 rounded-xl gap-2 font-normal">

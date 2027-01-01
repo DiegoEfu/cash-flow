@@ -101,6 +101,9 @@ urlpatterns = [
 
     # USER MANAGEMENT VIEWS
     path('user/change-password/', ChangePasswordView.as_view(), name="change_password"),
+    path('users/', AdminUserListView.as_view(), name="admin_user_list"),
+    path('users/<int:pk>/', AdminUserDetailView.as_view(), name="admin_user_detail"),
+    path('users/<int:pk>/edit/', AdminUserUpdateView.as_view(), name="admin_user_update"),
 
     # EXCHANGE RATE VIEWS
     path('exchange-rate/', ExchangeRateListView.as_view(), name="exchange_rate_list"),

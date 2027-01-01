@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="space-y-6 py-4">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div class="space-y-1 text-center sm:text-left">
+      <a href="{% url 'welcome_view' %}" class="btn btn-ghost btn-sm rounded-xl gap-2 text-gray-400 hover:text-white border border-white/10 mb-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+        Dashboard
+      </a>
+      <h1 class="text-3xl font-extrabold text-white tracking-wide flex items-center gap-2 justify-center sm:justify-start">
+        Usuarios Registrados
+        <span class="badge badge-warning badge-sm font-semibold">Superuser</span>
+      </h1>
+      <p class="text-xs text-gray-400">Supervisión de cuentas, saldos, etiquetas y administración de perfiles</p>
+    </div>
+
+    <form method="get" class="flex items-center gap-2">
+      <input type="text" name="q" value="{{query}}" placeholder="Buscar usuario, nombre o correo..." class="input input-bordered input-sm rounded-xl bg-base-100/50 text-white w-64">
+      <button type="submit" class="btn btn-sm btn-primary rounded-xl">Buscar</button>
+      {% if query %}
+      <a href="{% url 'admin_user_list' %}" class="btn btn-sm btn-ghost rounded-xl">Limpiar</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if messages %}
+  <div class="space-y-2">
+    {% for message in messages %}
+    <div class="alert {% if 'success' in message.tags %}alert-success{% elif 'warning' in message.tags %}alert-warning{% else %}alert-info{% endif %} rounded-2xl shadow-lg border border-white/10 text-sm">
+      <span>{{message}}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Global KPI Bar -->
+  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Usuarios</span>
+      <p class="text-xl font-extrabold text-white font-mono mt-1">{{total_users}}</p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Activos</span>
+      <p class="text-xl font-extrabold text-success font-mono mt-1">{{active_users}}</p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Superusers</span>
+      <p class="text-xl font-extrabold text-warning font-mono mt-1">{{superusers_count}}</p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Cuentas</span>
+      <p class="text-xl font-extrabold text-primary font-mono mt-1">{{total_accounts_all}}</p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Tags</span>
+      <p class="text-xl font-extrabold text-info font-mono mt-1">{{total_tags_all}}</p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Transacciones</span>
+      <p class="text-xl font-extrabold text-white font-mono mt-1">{{total_txs_all}}</p>
+    </div>
+  </div>
+
+  <!-- Users Table -->
+  <div class="card glass-card rounded-3xl overflow-hidden shadow-2xl border border-white/10">
+    <div class="overflow-x-auto">
+      <table class="table w-full text-center">
+        <thead class="bg-base-200/90 text-gray-300 text-xs uppercase">
+          <tr>
+            <th class="text-left">Usuario</th>
+            <th class="text-left">Correo</th>
+            <th>Estado / Rol</th>
+            <th>Moneda</th>
+            <th>Cuentas</th>
+            <th class="text-right">Balance Total</th>
+            <th>Tags</th>
+            <th>Txs</th>
+            <th>Últ. Acceso</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-xs">
+          {% for row in user_rows %}
+          <tr class="hover:bg-base-100/30 transition-colors">
+            <td class="text-left">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-xs shrink-0">
+                  {{row.user.first_name|slice:":1"|upper|default:row.user.username|slice:":1"|upper|default:"U"}}
+                </div>
+                <div>
+                  <div class="font-bold text-white">{{row.user.get_full_name|default:row.user.username|default:'Sin nombre'}}</div>
+                  <div class="text-[10px] text-gray-400 font-mono">@{{row.user.username|default:'(sin username)'}} · #{{row.user.pk}}</div>
+                </div>
+              </div>
+            </td>
+            <td class="text-left text-gray-300 font-mono text-[11px]">{{row.user.email|default:'-'}}</td>
+            <td>
+              <div class="flex flex-wrap items-center justify-center gap-1">
+                {% if row.user.is_active %}
+                <span class="badge badge-xs badge-success">Activo</span>
+                {% else %}
+                <span class="badge badge-xs badge-error">Inactivo</span>
+                {% endif %}
+                {% if row.user.is_superuser %}
+                <span class="badge badge-xs badge-warning">Super</span>
+                {% elif row.user.is_staff %}
+                <span class="badge badge-xs badge-info">Staff</span>
+                {% endif %}
+              </div>
+            </td>
+            <td class="font-mono">
+              {% if row.main_currency %}
+              <span class="badge badge-xs badge-ghost border-white/10 font-bold">{{row.main_currency.code}}</span>
+              {% else %}
+              <span class="text-gray-500 italic">N/D</span>
+              {% endif %}
+            </td>
+            <td class="font-mono">
+              <span class="text-white font-bold">{{row.visible_accounts}}</span>
+              {% if row.hidden_accounts > 0 %}
+              <span class="text-[10px] text-gray-500">(+{{row.hidden_accounts}} ocult.)</span>
+              {% endif %}
+            </td>
+            <td class="text-right font-mono font-bold">
+              {% if row.balance_mc is not None %}
+              <span class="text-success">{{row.main_currency.code}} {{row.balance_mc|floatformat:2}}</span>
+              {% else %}
+              <span class="text-gray-500">-</span>
+              {% endif %}
+            </td>
+            <td class="font-mono text-info font-bold">{{row.tags_count}}</td>
+            <td class="font-mono text-gray-300">{{row.txs_count}}</td>
+            <td class="font-mono text-[10px] text-gray-400 whitespace-nowrap">
+              {% if row.user.last_login %}{{row.user.last_login|date:"Y-m-d H:i"}}{% else %}Nunca{% endif %}
+            </td>
+            <td>
+              <div class="flex items-center justify-center gap-1.5">
+                <a href="{% url 'admin_user_detail' pk=row.user.pk %}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl text-info hover:bg-info/10">Ver datos</a>
+                <a href="{% url 'admin_user_update' pk=row.user.pk %}" class="btn btn-xs btn-ghost border border-white/10 rounded-xl text-primary hover:bg-primary/10">Editar</a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="10" class="text-center py-8 text-gray-400">No se encontraron usuarios.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

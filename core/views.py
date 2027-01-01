@@ -3986,3 +3986,314 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             'chart_data': chart_data,
         }
         return render(request, self.template_name, context)
+
+
+# SUPERUSER USER MANAGEMENT VIEWS
+from django.contrib.auth.mixins import UserPassesTestMixin
+from django.contrib.auth import update_session_auth_hash
+
+
+class SuperuserRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Restricts access strictly to authenticated superusers (HTTP 403 otherwise)."""
+    def test_func(self):
+        return bool(self.request.user and self.request.user.is_superuser)
+
+
+class AdminUserListView(SuperuserRequiredMixin, View):
+    """Lists all registered users with their accounts, balances, tags, and summary metrics."""
+    template_name = 'partials/users/list.html'
+
+    def get(self, request, *args, **kwargs):
+        User = get_user_model()
+        query = (request.GET.get('q') or '').strip()
+
+        users_qs = User.objects.select_related('main_currency__currency').order_by('-is_superuser', '-date_joined', 'id')
+        if query:
+            users_qs = users_qs.filter(
+                Q(username__icontains=query) |
+                Q(first_name__icontains=query) |
+                Q(last_name__icontains=query) |
+                Q(email__icontains=query)
+            )
+        users = list(users_qs)
+        exchange_rates = get_current_exchange_rates()
+
+        user_rows = []
+        total_accounts_all = 0
+        total_tags_all = 0
+        total_txs_all = 0
+        active_users_count = 0
+        superusers_count = 0
+
+        for u in users:
+            mc = u.main_currency.currency if hasattr(u, 'main_currency') and u.main_currency else None
+            vis_accs = Account.objects.filter(owner=u, visible=True)
+            hid_count = Account.objects.filter(owner=u, visible=False).count()
+            vis_count = vis_accs.count()
+            tags_count = Tag.objects.filter(user=u).count()
+            txs_count = Transaction.objects.filter(Q(from_account__owner=u) | Q(user=u)).distinct().count()
+
+            balance_mc = None
+            assigned_mc = None
+            if mc:
+                bal_grouped = vis_accs.values('currency').annotate(total=Sum('current_balance'))
+                balance_mc = convert_all(bal_grouped, mc.pk, exchange_rates)
+                mt_grouped = MoneyTag.objects.filter(account__owner=u, account__visible=True).values(
+                    currency=F('account__currency')
+                ).annotate(total=Sum('amount'))
+                assigned_mc = convert_all(mt_grouped, mc.pk, exchange_rates)
+
+            if u.is_active:
+                active_users_count += 1
+            if u.is_superuser:
+                superusers_count += 1
+            total_accounts_all += vis_count + hid_count
+            total_tags_all += tags_count
+            total_txs_all += txs_count
+
+            user_rows.append({
+                'user': u,
+                'main_currency': mc,
+                'visible_accounts': vis_count,
+                'hidden_accounts': hid_count,
+                'balance_mc': balance_mc,
+                'assigned_mc': assigned_mc,
+                'available_mc': (balance_mc - assigned_mc) if (balance_mc is not None and assigned_mc is not None) else None,
+                'tags_count': tags_count,
+                'txs_count': txs_count,
+            })
+
+        context = {
+            'user_rows': user_rows,
+            'query': query,
+            'total_users': len(users),
+            'active_users': active_users_count,
+            'superusers_count': superusers_count,
+            'total_accounts_all': total_accounts_all,
+            'total_tags_all': total_tags_all,
+            'total_txs_all': total_txs_all,
+        }
+        return render(request, self.template_name, context)
+
+
+class AdminUserDetailView(SuperuserRequiredMixin, View):
+    """Displays complete read-only overview of a registered user: KPIs, liquidity, accounts, tags, recent txs."""
+    template_name = 'partials/users/detail.html'
+
+    def get(self, request, pk, *args, **kwargs):
+        User = get_user_model()
+        target_user = get_object_or_404(User.objects.select_related('main_currency__currency'), pk=pk)
+        mc = target_user.main_currency.currency if hasattr(target_user, 'main_currency') and target_user.main_currency else None
+        exchange_rates = get_current_exchange_rates()
+        today = datetime.date.today()
+
+        # Accounts (both visible and hidden, clearly flagged)
+        accounts_qs = list(
+            Account.objects.filter(owner=target_user)
+            .select_related('currency')
+            .annotate(
+                assigned_total=Coalesce(Sum('accounts_money_tags__amount'), Decimal('0.00')),
+                tx_count=Coalesce(Sum(Value(0)), 0),
+            )
+            .order_by('-visible', 'name')
+        )
+        tx_counts_by_acc = dict(
+            Transaction.objects.filter(from_account__owner=target_user)
+            .values('from_account_id')
+            .annotate(c=Sum(Value(1)))
+            .values_list('from_account_id', 'c')
+        )
+
+        account_rows = []
+        liq_map = {}
+        for acc in accounts_qs:
+            bal_mc = convert_all([{'total': acc.current_balance, 'currency': acc.currency_id}], mc.pk, exchange_rates) if mc else None
+            ass_mc = convert_all([{'total': acc.assigned_total, 'currency': acc.currency_id}], mc.pk, exchange_rates) if mc else None
+            account_rows.append({
+                'account': acc,
+                'balance_mc': bal_mc,
+                'assigned_mc': ass_mc,
+                'available_native': acc.current_balance - acc.assigned_total,
+                'tx_count': tx_counts_by_acc.get(acc.pk, 0),
+            })
+            if acc.visible:
+                entry = liq_map.setdefault(acc.currency_id, {'currency': acc.currency, 'total': Decimal('0.00'), 'accounts': 0})
+                entry['total'] += Decimal(acc.current_balance or 0)
+                entry['accounts'] += 1
+
+        total_balance_mc = convert_all(
+            [{'total': e['total'], 'currency': c_pk} for c_pk, e in liq_map.items()],
+            mc.pk, exchange_rates
+        ) if mc else None
+
+        total_assigned_mc = convert_all(
+            MoneyTag.objects.filter(account__owner=target_user, account__visible=True)
+            .values(currency=F('account__currency'))
+            .annotate(total=Sum('amount')),
+            mc.pk, exchange_rates
+        ) if mc else None
+
+        total_available_mc = (total_balance_mc - total_assigned_mc) if (total_balance_mc is not None and total_assigned_mc is not None) else None
+
+        liquidity_rows = []
+        for c_pk, e in liq_map.items():
+            eq_mc = convert_all([{'total': e['total'], 'currency': c_pk}], mc.pk, exchange_rates) if mc else None
+            share = round((eq_mc / total_balance_mc) * Decimal('100'), 1) if (eq_mc is not None and total_balance_mc and total_balance_mc > 0) else Decimal('0.0')
+            liquidity_rows.append({
+                'currency': e['currency'],
+                'accounts': e['accounts'],
+                'total_native': round(e['total'], 2),
+                'eq_mc': eq_mc,
+                'share_pct': share,
+            })
+        liquidity_rows.sort(key=lambda r: r['eq_mc'] if r['eq_mc'] is not None else Decimal('0'), reverse=True)
+
+        # Monthly & overall indicators
+        month_income = Decimal('0.00')
+        month_expense = Decimal('0.00')
+        avg_monthly_ext_exp = Decimal('0.00')
+        runway_months = None
+        if mc:
+            m_txs = list(Transaction.objects.filter(
+                Q(from_account__owner=target_user) | Q(user=target_user),
+                date__year=today.year, date__month=today.month,
+                hold=False, internal=False, opening=False
+            ).exclude(from_account__visible=False).values(
+                'amount', 'transaction_type', 'date', 'exchange_rate',
+                from_account__currency=Case(
+                    When(from_account__currency__isnull=False, then=F('from_account__currency')),
+                    When(from_account__currency__isnull=True, then=Value(mc.pk)),
+                )
+            ))
+            month_income = convert_all_transactions_amounts_to_main_currency_precisely(
+                [t for t in m_txs if t['transaction_type'] == '+'], mc.pk
+            )
+            month_expense = convert_all_transactions_amounts_to_main_currency_precisely(
+                [t for t in m_txs if t['transaction_type'] == '-'], mc.pk
+            )
+
+            all_ext_exp = list(Transaction.objects.filter(
+                Q(from_account__owner=target_user) | Q(user=target_user),
+                transaction_type='-', hold=False, internal=False, opening=False
+            ).exclude(from_account__visible=False).values(
+                'amount', 'date', 'exchange_rate',
+                from_account__currency=Case(
+                    When(from_account__currency__isnull=False, then=F('from_account__currency')),
+                    When(from_account__currency__isnull=True, then=Value(mc.pk)),
+                )
+            ))
+            if all_ext_exp:
+                active_months = {(t['date'].year, t['date'].month) for t in all_ext_exp}
+                total_hist_exp = convert_all_transactions_amounts_to_main_currency_precisely(all_ext_exp, mc.pk)
+                avg_monthly_ext_exp = round(total_hist_exp / Decimal(len(active_months)), 2) if active_months else Decimal('0.00')
+                if avg_monthly_ext_exp > 0 and total_balance_mc is not None:
+                    runway_months = round(total_balance_mc / avg_monthly_ext_exp, 1)
+
+        # Tags summary
+        tags = list(
+            Tag.objects.filter(user=target_user)
+            .prefetch_related(Prefetch('money_tags', queryset=MoneyTag.objects.select_related('account', 'account__currency')))
+            .order_by('name')
+        )
+        tag_rows = []
+        for tag in tags:
+            dist = []
+            raw_items = []
+            for mt in tag.money_tags.all():
+                if mt.amount != 0 and mt.account.visible:
+                    dist.append({'account': mt.account, 'amount': mt.amount})
+                    raw_items.append({'total': mt.amount, 'currency': mt.account.currency_id})
+            tag_total_mc = convert_all(raw_items, mc.pk, exchange_rates) if mc else None
+            tag_spent_mc = convert_all_transactions_amounts_to_main_currency_precisely(
+                tag.transactions.filter(
+                    date__year=today.year, date__month=today.month,
+                    transaction_type='-', hold=False, internal=False, opening=False
+                ).exclude(from_account__visible=False).values(
+                    'amount', 'from_account__currency', 'date', 'exchange_rate'
+                ),
+                mc.pk
+            ) if mc else Decimal('0.00')
+            tag_rows.append({
+                'tag': tag,
+                'total_mc': tag_total_mc,
+                'spent_mc': tag_spent_mc,
+                'distribution': dist,
+            })
+        tag_rows.sort(key=lambda r: r['total_mc'] if r['total_mc'] is not None else Decimal('0'), reverse=True)
+
+        # Recent transactions
+        recent_txs = list(
+            Transaction.objects.filter(Q(from_account__owner=target_user) | Q(user=target_user))
+            .select_related('from_account', 'from_account__currency', 'tag')
+            .distinct()
+            .order_by('-date', '-id')[:15]
+        )
+        total_txs_count = Transaction.objects.filter(Q(from_account__owner=target_user) | Q(user=target_user)).distinct().count()
+
+        context = {
+            'target_user': target_user,
+            'main_currency': mc,
+            'total_balance_mc': total_balance_mc,
+            'total_assigned_mc': total_assigned_mc,
+            'total_available_mc': total_available_mc,
+            'month_income': month_income,
+            'month_expense': month_expense,
+            'month_cash_flow': month_income - month_expense,
+            'avg_monthly_ext_exp': avg_monthly_ext_exp,
+            'runway_months': runway_months,
+            'total_txs_count': total_txs_count,
+            'account_rows': account_rows,
+            'liquidity_rows': liquidity_rows,
+            'tag_rows': tag_rows,
+            'recent_txs': recent_txs,
+        }
+        return render(request, self.template_name, context)
+
+
+class AdminUserUpdateView(SuperuserRequiredMixin, View):
+    """Allows a superuser to modify a user's profile, email, main currency, flags, and password."""
+    template_name = 'partials/users/edit.html'
+
+    def _get_initial(self, target_user):
+        mc = target_user.main_currency.currency if hasattr(target_user, 'main_currency') and target_user.main_currency else None
+        return {'main_currency': mc.pk if mc else None}
+
+    def get(self, request, pk, *args, **kwargs):
+        target_user = get_object_or_404(get_user_model(), pk=pk)
+        form = AdminUserEditForm(instance=target_user, initial=self._get_initial(target_user))
+        return render(request, self.template_name, {'form': form, 'target_user': target_user})
+
+    def post(self, request, pk, *args, **kwargs):
+        target_user = get_object_or_404(get_user_model(), pk=pk)
+        form = AdminUserEditForm(request.POST, instance=target_user)
+        if form.is_valid():
+            with transaction.atomic():
+                user = form.save(commit=False)
+
+                # Prevent accidental self-lockout
+                if user.pk == request.user.pk:
+                    if not user.is_superuser or not user.is_active:
+                        user.is_superuser = True
+                        user.is_active = True
+                        messages.warning(request, "No puedes quitarte a ti mismo el rol de superusuario ni desactivarte.")
+
+                new_password = form.cleaned_data.get('new_password')
+                if new_password:
+                    user.set_password(new_password)
+
+                user.save()
+
+                if new_password and user.pk == request.user.pk:
+                    update_session_auth_hash(request, user)
+
+                selected_currency = form.cleaned_data.get('main_currency')
+                if selected_currency:
+                    MainCurrency.objects.update_or_create(
+                        user=user,
+                        defaults={'currency': selected_currency}
+                    )
+
+            messages.success(request, f"Datos del usuario '{user.username or user.email}' actualizados correctamente.")
+            return redirect('admin_user_detail', pk=user.pk)
+
+        return render(request, self.template_name, {'form': form, 'target_user': target_user})

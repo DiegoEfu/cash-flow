@@ -237,3 +237,40 @@ class ExchangeRateForm(forms.Form):
 
     class Meta:
         fields = ['exchange_rate', 'currency1', 'currency2']
+
+
+class AdminUserEditForm(forms.ModelForm):
+    """
+    Form allowing superusers to edit any registered user's profile, permissions,
+    main currency, and optionally reset their password.
+    """
+    main_currency = forms.ModelChoiceField(
+        queryset=Currency.objects.all().order_by('code'),
+        required=False,
+        empty_label='Sin moneda principal',
+        label='Moneda Principal',
+    )
+    new_password = forms.CharField(
+        required=False,
+        min_length=6,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+        label='Nueva contraseña (opcional)',
+    )
+    confirm_password = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+        label='Confirmar nueva contraseña',
+    )
+
+    class Meta:
+        model = get_user_model()
+        fields = ['username', 'first_name', 'last_name', 'email', 'is_active', 'is_staff', 'is_superuser']
+
+    def clean(self):
+        cleaned = super().clean()
+        pwd = cleaned.get('new_password')
+        confirm = cleaned.get('confirm_password')
+        if pwd or confirm:
+            if pwd != confirm:
+                raise forms.ValidationError("Las contraseñas no coinciden.")
+        return cleaned
