@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 """
 This module contains validators used in the application.
@@ -20,4 +21,4 @@ def file_size_validator(value):
     """
     limit = MAX_FILE_SIZE
     if value.size > limit:
-        raise ValidationError('File too large. Size should not exceed 0.5 MiB.')
+        raise ValidationError(_('File too large. Size should not exceed 0.5 MiB.'))

@@ -11,6 +11,7 @@ import datetime
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext as _
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
@@ -132,19 +133,19 @@ def build_detailed_transactions_dataset(request):
         date__lte=date_until,
     ).exclude(from_account__visible=False)
 
-    account_label = 'All Visible Accounts'
+    account_label = _('All Visible Accounts')
     if account_param == '__none__':
         qs = qs.filter(from_account__isnull=True)
-        account_label = '(No Account / Reconciliation)'
+        account_label = _('(No Account / Reconciliation)')
     elif account_param:
         acc_obj = get_object_or_404(Account, pk=account_param, owner=request.user)
         qs = qs.filter(from_account=acc_obj)
         account_label = f'{acc_obj.name} ({acc_obj.currency.code})'
 
-    tag_label = 'All Tags'
+    tag_label = _('All Tags')
     if tag_param == '__none__':
         qs = qs.filter(tag__isnull=True)
-        tag_label = '(Untagged)'
+        tag_label = _('(Untagged)')
     elif tag_param:
         tag_obj = get_object_or_404(Tag, pk=tag_param, user=request.user)
         qs = qs.filter(tag=tag_obj)
@@ -183,9 +184,9 @@ def build_detailed_transactions_dataset(request):
         is_inc = tx.transaction_type == '+'
         signed_mc = mc_rounded if is_inc else -mc_rounded
 
-        acc_name = tx.from_account.name if tx.from_account_id else '(No Account / Reconciliation)'
+        acc_name = tx.from_account.name if tx.from_account_id else _('(No Account / Reconciliation)')
         orig_curr = tx.from_account.currency.code if tx.from_account_id else main_currency.code
-        tag_name = tx.tag.name if tx.tag_id else '(Untagged)'
+        tag_name = tx.tag.name if tx.tag_id else _('(Untagged)')
 
         if is_inc:
             total_income += mc_raw
@@ -228,8 +229,8 @@ def build_detailed_transactions_dataset(request):
             'account': acc_name,
             'tag': tag_name,
             'tx_type': tx.transaction_type,
-            'type_label': 'Income' if is_inc else 'Expense',
-            'origin_label': 'Internal' if tx.internal else 'External',
+            'type_label': _('Income') if is_inc else _('Expense'),
+            'origin_label': _('Internal') if tx.internal else _('External'),
             'internal': tx.internal,
             'hold': tx.hold,
             'opening': tx.opening,
@@ -279,22 +280,24 @@ def generate_detailed_transactions_xlsx(dataset: dict) -> HttpResponse:
 
     # Sheet 1: Transactions (full raw detail for pivot tables / external analysis)
     headers = [
-        'ID', 'Date', 'Account', 'Tag', 'Type', 'Origin',
-        'On Hold', 'Opening', 'Orig. Currency', 'Orig. Amount',
-        'Exchange Rate', f'Amount ({mc})', f'Signed Amount ({mc})',
-        'Reference', 'Description',
+        'ID', _('Date'), _('Account'), _('Tag'), _('Type'), _('Origin'),
+        _('On Hold'), _('Opening'), _('Orig. Currency'), _('Orig. Amount'),
+        _('Exchange Rate'), _('Amount (%(code)s)') % {'code': mc}, _('Signed Amount (%(code)s)') % {'code': mc},
+        _('Reference'), _('Description'),
     ]
+    yes_str = _('Yes')
+    no_str = _('No')
     filter_desc = (
-        f"Period: {dataset['date_from_str']} to {dataset['date_until_str']}  |  "
-        f"Account: {dataset['account_label']}  |  Tag: {dataset['tag_label']}  |  "
-        f"Internal: {'Yes' if dataset['include_internal'] else 'No'}  |  "
-        f"Hold: {'Yes' if dataset['include_hold'] else 'No'}  |  "
-        f"Opening: {'Yes' if dataset['include_opening'] else 'No'}  |  "
-        f"Base Currency: {mc}  |  Generated: {dataset['generated_at']}"
+        f"{_('Period')}: {dataset['date_from_str']} → {dataset['date_until_str']}  |  "
+        f"{_('Account')}: {dataset['account_label']}  |  {_('Tag')}: {dataset['tag_label']}  |  "
+        f"{_('Internal')}: {yes_str if dataset['include_internal'] else no_str}  |  "
+        f"{_('On Hold')}: {yes_str if dataset['include_hold'] else no_str}  |  "
+        f"{_('Opening')}: {yes_str if dataset['include_opening'] else no_str}  |  "
+        f"{_('Base currency')}: {mc}  |  {_('Generated')}: {dataset['generated_at']}"
     )
 
     tx_rows = [
-        {'height': 26, 'cells': [(f"CashFlow — Detailed Transactions Report ({dataset['date_from_str']} to {dataset['date_until_str']})", 1, 'str')]},
+        {'height': 26, 'cells': [(_("CashFlow — Detailed Transactions Report (%(d1)s to %(d2)s)") % {'d1': dataset['date_from_str'], 'd2': dataset['date_until_str']}, 1, 'str')]},
         {'height': 18, 'cells': [(filter_desc, 2, 'str')]},
         {'height': 6, 'cells': []},
         {'height': 24, 'cells': [(h, 3, 'str') for h in headers]},
@@ -316,8 +319,8 @@ def generate_detailed_transactions_xlsx(dataset: dict) -> HttpResponse:
             (r['tag'], st_txt, 'str'),
             (r['type_label'], st_ctr, 'str'),
             (r['origin_label'], st_ctr, 'str'),
-            ('Yes' if r['hold'] else 'No', st_ctr, 'str'),
-            ('Yes' if r['opening'] else 'No', st_ctr, 'str'),
+            (yes_str if r['hold'] else no_str, st_ctr, 'str'),
+            (yes_str if r['opening'] else no_str, st_ctr, 'str'),
             (r['orig_currency'], st_ctr, 'str'),
             (float(r['orig_amount']), st_num, 'num'),
             (float(r['rate']) if r['rate'] is not None else '', st_rate, 'num' if r['rate'] is not None else 'str'),
@@ -332,7 +335,7 @@ def generate_detailed_transactions_xlsx(dataset: dict) -> HttpResponse:
         tx_rows.append({
             'height': 22,
             'cells': [
-                (f"TOTAL ({dataset['count']} transactions)", 12, 'str'),
+                (_("TOTAL (%(count)s transactions)") % {'count': dataset['count']}, 12, 'str'),
                 ('', 12, 'str'), ('', 12, 'str'), ('', 12, 'str'),
                 ('', 12, 'str'), ('', 12, 'str'), ('', 12, 'str'),
                 ('', 12, 'str'), ('', 12, 'str'), ('', 12, 'str'), ('', 12, 'str'),
@@ -343,11 +346,11 @@ def generate_detailed_transactions_xlsx(dataset: dict) -> HttpResponse:
         })
         autofilter = f"A4:O{last_data_row}"
     else:
-        tx_rows.append([('No transactions found for the selected filters.', 2, 'str')])
+        tx_rows.append([(_('No transactions found for the selected filters.'), 2, 'str')])
         autofilter = "A4:O4"
 
     wb.add_sheet(
-        'Transactions',
+        _('Transactions'),
         tx_rows,
         col_widths=[14, 18, 22, 18, 10, 10, 9, 9, 12, 14, 13, 14, 16, 18, 38],
         freeze_row=4,
@@ -357,23 +360,23 @@ def generate_detailed_transactions_xlsx(dataset: dict) -> HttpResponse:
 
     # Sheet 2: Summary (KPIs + breakdown by Account and Tag)
     sum_rows = [
-        {'height': 26, 'cells': [(f"Summary — {dataset['date_from_str']} to {dataset['date_until_str']} ({mc})", 1, 'str')]},
-        {'height': 18, 'cells': [(f"Generated by {dataset['user_name']} on {dataset['generated_at']}", 2, 'str')]},
+        {'height': 26, 'cells': [(_("Summary — %(d1)s to %(d2)s (%(mc)s)") % {'d1': dataset['date_from_str'], 'd2': dataset['date_until_str'], 'mc': mc}, 1, 'str')]},
+        {'height': 18, 'cells': [(_("Generated by %(user)s on %(date)s") % {'user': dataset['user_name'], 'date': dataset['generated_at']}, 2, 'str')]},
         {'height': 8, 'cells': []},
-        {'height': 20, 'cells': [('Period KPIs', 14, 'str'), ('', 14, 'str'), ('', 14, 'str')]},
-        [('Metric', 3, 'str'), (f'Amount ({mc})', 3, 'str'), ('Count', 3, 'str')],
-        [('All Income (+)', 4, 'str'), (float(dataset['total_income']), 15, 'num'), ('', 10, 'str')],
-        [('All Expenses (-)', 5, 'str'), (float(dataset['total_expense']), 16, 'num'), ('', 11, 'str')],
-        [('Net Cash Flow (All)', 12, 'str'), (float(dataset['net_flow']), 13, 'num'), (dataset['count'], 10, 'num')],
-        [('Effective External Income', 4, 'str'), (float(dataset['ext_income']), 6, 'num'), ('', 10, 'str')],
-        [('Effective External Expenses', 5, 'str'), (float(dataset['ext_expense']), 7, 'num'), ('', 11, 'str')],
-        [('Effective External Net Flow', 12, 'str'), (float(dataset['ext_net_flow']), 13, 'num'), ('', 10, 'str')],
-        [('Internal Transfers Volume', 4, 'str'), (float(dataset['internal_vol']), 6, 'num'), (dataset['internal_count'], 10, 'num')],
-        [('On Hold Volume', 5, 'str'), (float(dataset['hold_vol']), 7, 'num'), (dataset['hold_count'], 11, 'num')],
-        [('Opening Balances Volume', 4, 'str'), (float(dataset['opening_vol']), 6, 'num'), (dataset['opening_count'], 10, 'num')],
+        {'height': 20, 'cells': [(_('Period KPIs'), 14, 'str'), ('', 14, 'str'), ('', 14, 'str')]},
+        [(_('Metric'), 3, 'str'), (_('Amount (%(code)s)') % {'code': mc}, 3, 'str'), (_('Count'), 3, 'str')],
+        [(_('All Income (+)'), 4, 'str'), (float(dataset['total_income']), 15, 'num'), ('', 10, 'str')],
+        [(_('All Expenses (-)'), 5, 'str'), (float(dataset['total_expense']), 16, 'num'), ('', 11, 'str')],
+        [(_('Net Cash Flow (All)'), 12, 'str'), (float(dataset['net_flow']), 13, 'num'), (dataset['count'], 10, 'num')],
+        [(_('Effective External Income'), 4, 'str'), (float(dataset['ext_income']), 6, 'num'), ('', 10, 'str')],
+        [(_('Effective External Expenses'), 5, 'str'), (float(dataset['ext_expense']), 7, 'num'), ('', 11, 'str')],
+        [(_('Effective External Net Flow'), 12, 'str'), (float(dataset['ext_net_flow']), 13, 'num'), ('', 10, 'str')],
+        [(_('Internal Transfers Volume'), 4, 'str'), (float(dataset['internal_vol']), 6, 'num'), (dataset['internal_count'], 10, 'num')],
+        [(_('On Hold Volume'), 5, 'str'), (float(dataset['hold_vol']), 7, 'num'), (dataset['hold_count'], 11, 'num')],
+        [(_('Opening Balances Volume'), 4, 'str'), (float(dataset['opening_vol']), 6, 'num'), (dataset['opening_count'], 10, 'num')],
         {'height': 10, 'cells': []},
-        {'height': 20, 'cells': [('Breakdown by Account', 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str')]},
-        [('Account', 3, 'str'), ('Currency', 3, 'str'), ('Txs', 3, 'str'), (f'Income ({mc})', 3, 'str'), (f'Expenses ({mc})', 3, 'str'), (f'Net Flow ({mc})', 3, 'str')],
+        {'height': 20, 'cells': [(_('Breakdown by Account'), 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str')]},
+        [(_('Account'), 3, 'str'), (_('Currency'), 3, 'str'), (_('Txs'), 3, 'str'), (f"{_('Income')} ({mc})", 3, 'str'), (f"{_('Expenses')} ({mc})", 3, 'str'), (f"{_('Net Flow')} ({mc})", 3, 'str')],
     ]
     for idx, ((aname, acurr), b) in enumerate(dataset['by_account']):
         alt = (idx % 2 == 1)
@@ -391,8 +394,8 @@ def generate_detailed_transactions_xlsx(dataset: dict) -> HttpResponse:
 
     sum_rows.append({'height': 10, 'cells': []})
     tag_sec_row = len(sum_rows) + 1
-    sum_rows.append({'height': 20, 'cells': [('Breakdown by Tag', 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str')]})
-    sum_rows.append([('Tag', 3, 'str'), ('Txs', 3, 'str'), (f'Income ({mc})', 3, 'str'), (f'Expenses ({mc})', 3, 'str'), (f'Net Flow ({mc})', 3, 'str')])
+    sum_rows.append({'height': 20, 'cells': [(_('Breakdown by Tag'), 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str'), ('', 14, 'str')]})
+    sum_rows.append([(_('Tag'), 3, 'str'), (_('Txs'), 3, 'str'), (f"{_('Income')} ({mc})", 3, 'str'), (f"{_('Expenses')} ({mc})", 3, 'str'), (f"{_('Net Flow')} ({mc})", 3, 'str')])
     for idx, (tname, b) in enumerate(dataset['by_tag']):
         alt = (idx % 2 == 1)
         inc_v = round(b['in'], 2)
@@ -407,7 +410,7 @@ def generate_detailed_transactions_xlsx(dataset: dict) -> HttpResponse:
         ])
 
     wb.add_sheet(
-        'Summary',
+        _('Summary'),
         sum_rows,
         col_widths=[28, 12, 16, 16, 16, 16],
         freeze_row=0,
@@ -446,17 +449,19 @@ def generate_detailed_transactions_pdf(dataset: dict) -> HttpResponse:
     cell_ctr = ParagraphStyle('cc', fontName='Helvetica', fontSize=6.6, textColor=colors.HexColor('#1F2937'), leading=8.5, alignment=1)
     hdr_style = ParagraphStyle('h', fontName='Helvetica-Bold', fontSize=7.0, textColor=colors.white, leading=9, alignment=1)
 
+    yes_str = _('Yes')
+    no_str = _('No')
     elements = [
-        Paragraph(f"CashFlow — Detailed Transactions Report ({dataset['date_from_str']} to {dataset['date_until_str']})", title_style),
+        Paragraph(xml_escape(_("CashFlow — Detailed Transactions Report (%(d1)s to %(d2)s)") % {'d1': dataset['date_from_str'], 'd2': dataset['date_until_str']}), title_style),
         Spacer(1, 3),
         Paragraph(
-            f"User: <b>{xml_escape(dataset['user_name'])}</b> &nbsp;|&nbsp; "
-            f"Account: <b>{xml_escape(dataset['account_label'])}</b> &nbsp;|&nbsp; "
-            f"Tag: <b>{xml_escape(dataset['tag_label'])}</b> &nbsp;|&nbsp; "
-            f"Internal: {'Yes' if dataset['include_internal'] else 'No'} &nbsp;|&nbsp; "
-            f"Hold: {'Yes' if dataset['include_hold'] else 'No'} &nbsp;|&nbsp; "
-            f"Opening: {'Yes' if dataset['include_opening'] else 'No'} &nbsp;|&nbsp; "
-            f"Base: <b>{mc}</b> &nbsp;|&nbsp; Generated: {dataset['generated_at']}",
+            f"{_('User')}: <b>{xml_escape(dataset['user_name'])}</b> &nbsp;|&nbsp; "
+            f"{_('Account')}: <b>{xml_escape(dataset['account_label'])}</b> &nbsp;|&nbsp; "
+            f"{_('Tag')}: <b>{xml_escape(dataset['tag_label'])}</b> &nbsp;|&nbsp; "
+            f"{_('Internal')}: {yes_str if dataset['include_internal'] else no_str} &nbsp;|&nbsp; "
+            f"{_('On Hold')}: {yes_str if dataset['include_hold'] else no_str} &nbsp;|&nbsp; "
+            f"{_('Opening')}: {yes_str if dataset['include_opening'] else no_str} &nbsp;|&nbsp; "
+            f"{_('Base')}: <b>{mc}</b> &nbsp;|&nbsp; {_('Generated')}: {dataset['generated_at']}",
             meta_style,
         ),
         Spacer(1, 8),
@@ -465,12 +470,12 @@ def generate_detailed_transactions_pdf(dataset: dict) -> HttpResponse:
     # Top KPI summary bar (total usable width ~27.7 cm)
     kpi_data = [
         [
-            Paragraph('Transactions', hdr_style),
-            Paragraph(f'All Income (+ {mc})', hdr_style),
-            Paragraph(f'All Expenses (- {mc})', hdr_style),
-            Paragraph(f'Net Flow (All, {mc})', hdr_style),
-            Paragraph(f'Ext. Net Flow ({mc})', hdr_style),
-            Paragraph(f'Internal Vol. ({mc})', hdr_style),
+            Paragraph(_('Transactions'), hdr_style),
+            Paragraph(f"{_('All Income (+)')} ({mc})", hdr_style),
+            Paragraph(f"{_('All Expenses (-)')} ({mc})", hdr_style),
+            Paragraph(f"{_('Net Flow (All)')} ({mc})", hdr_style),
+            Paragraph(f"{_('Ext. Net Flow')} ({mc})", hdr_style),
+            Paragraph(f"{_('Internal Vol.')} ({mc})", hdr_style),
         ],
         [
             Paragraph(f"<b>{dataset['count']}</b>", cell_ctr),
@@ -494,7 +499,7 @@ def generate_detailed_transactions_pdf(dataset: dict) -> HttpResponse:
     elements.append(Spacer(1, 10))
 
     if not dataset['rows']:
-        elements.append(Paragraph('No transactions found for the selected period and filters.', meta_style))
+        elements.append(Paragraph(_('No transactions found for the selected period and filters.'), meta_style))
     else:
         col_widths = [
             2.2 * cm,  # Date
@@ -509,24 +514,24 @@ def generate_detailed_transactions_pdf(dataset: dict) -> HttpResponse:
             3.6 * cm,  # Reference
         ]
         table_data = [[
-            Paragraph('Date', hdr_style),
-            Paragraph('Account', hdr_style),
-            Paragraph('Tag', hdr_style),
-            Paragraph('Description', hdr_style),
-            Paragraph('Type', hdr_style),
-            Paragraph('Flags', hdr_style),
-            Paragraph('Orig. Amount', hdr_style),
-            Paragraph('Rate', hdr_style),
-            Paragraph(f'Amount ({mc})', hdr_style),
-            Paragraph('Reference', hdr_style),
+            Paragraph(_('Date'), hdr_style),
+            Paragraph(_('Account'), hdr_style),
+            Paragraph(_('Tag'), hdr_style),
+            Paragraph(_('Description'), hdr_style),
+            Paragraph(_('Type'), hdr_style),
+            Paragraph(_('Flags'), hdr_style),
+            Paragraph(_('Orig. Amount'), hdr_style),
+            Paragraph(_('Rate'), hdr_style),
+            Paragraph(_('Amount (%(code)s)') % {'code': mc}, hdr_style),
+            Paragraph(_('Reference'), hdr_style),
         ]]
 
         for r in dataset['rows']:
             flags = [r['origin_label'][:3]]
             if r['hold']:
-                flags.append('Hold')
+                flags.append(_('Hold'))
             if r['opening']:
-                flags.append('Open')
+                flags.append(_('Open'))
             flag_str = ' / '.join(flags)
 
             amt_style = cell_bold_g if r['tx_type'] == '+' else cell_bold_r
@@ -547,10 +552,10 @@ def generate_detailed_transactions_pdf(dataset: dict) -> HttpResponse:
             ])
 
         table_data.append([
-            Paragraph('<b>TOTAL</b>', cell_ctr),
+            Paragraph(f"<b>{_('TOTAL')}</b>", cell_ctr),
             Paragraph(f"<b>{dataset['count']} txs</b>", cell_style),
             Paragraph('', cell_style),
-            Paragraph(f"<b>In: +{dataset['total_income']:,.2f} &nbsp;|&nbsp; Out: -{dataset['total_expense']:,.2f}</b>", cell_style),
+            Paragraph(f"<b>{_('In')}: +{dataset['total_income']:,.2f} &nbsp;|&nbsp; {_('Out')}: -{dataset['total_expense']:,.2f}</b>", cell_style),
             Paragraph('', cell_ctr),
             Paragraph('', cell_ctr),
             Paragraph('', cell_right),
@@ -578,8 +583,8 @@ def generate_detailed_transactions_pdf(dataset: dict) -> HttpResponse:
         canvas.saveState()
         canvas.setFont('Helvetica', 7.5)
         canvas.setFillColor(colors.HexColor('#64748B'))
-        canvas.drawString(1.0 * cm, 0.7 * cm, f"CashFlow Detailed Transactions Report ({dataset['date_from_str']} to {dataset['date_until_str']})")
-        canvas.drawRightString(page_size[0] - 1.0 * cm, 0.7 * cm, f"Page {doc_obj.page}")
+        canvas.drawString(1.0 * cm, 0.7 * cm, _("CashFlow — Detailed Transactions Report (%(d1)s to %(d2)s)") % {'d1': dataset['date_from_str'], 'd2': dataset['date_until_str']})
+        canvas.drawRightString(page_size[0] - 1.0 * cm, 0.7 * cm, _("Page %(p)s") % {'p': doc_obj.page})
         canvas.restoreState()
 
     doc.build(elements, onFirstPage=_draw_footer, onLaterPages=_draw_footer)

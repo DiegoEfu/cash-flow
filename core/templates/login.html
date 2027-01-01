@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static i18n %}
 
 {% block content %}
 <div class="flex items-center justify-center min-h-[75vh] py-12 px-4">
@@ -8,8 +8,8 @@
             <div class="inline-flex p-3 rounded-2xl bg-primary/10 border border-primary/20 mb-2">
                 <img src="{% static 'img/logo.png' %}" class="h-10 w-auto" alt="CashFlow Logo" />
             </div>
-			<h2 class="text-2xl font-bold text-white">Welcome Back</h2>
-            <p class="text-xs text-gray-400">Sign in to manage your financial accounts</p>
+			<h2 class="text-2xl font-bold text-white">{% trans "Welcome Back" %}</h2>
+            <p class="text-xs text-gray-400">{% trans "Sign in to manage your financial accounts" %}</p>
         </div>
 
 		<form class="space-y-5" method="post">
@@ -38,7 +38,7 @@
             {% endif %}
 
 			<div class="form-control w-full">
-                <label for="id_username" class="label text-xs font-semibold text-gray-300">Email or Username</label>
+                <label for="id_username" class="label text-xs font-semibold text-gray-300">{% trans "Email or Username" %}</label>
 				<label class="input input-bordered rounded-xl flex items-center gap-3 bg-base-100/50 focus-within:border-primary">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-4 w-4 text-gray-400">
                         <path d="M2.5 3A1.5 1.5 0 0 0 1 4.5v.793c.026.009.051.02.076.032L7.674 8.51c.206.1.446.1.652 0l6.598-3.185A.755.755 0 0 1 15 5.293V4.5A1.5 1.5 0 0 0 13.5 3h-11Z" />
@@ -54,7 +54,7 @@
             </div>
 
 			<div class="form-control w-full">
-                <label for="id_password" class="label text-xs font-semibold text-gray-300">Password</label>
+                <label for="id_password" class="label text-xs font-semibold text-gray-300">{% trans "Password" %}</label>
                 <label class="input input-bordered rounded-xl flex items-center gap-3 bg-base-100/50 focus-within:border-primary">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-4 w-4 text-gray-400">
                         <path fill-rule="evenodd" d="M14 6a4 4 0 0 1-4.899 3.899l-1.955 1.955a.5.5 0 0 1-.353.146H5v1.5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1-.5-.5v-2.293a.5.5 0 0 1 .146-.353l3.955-3.955A4 4 0 1 1 14 6Zm-4-2a.75.75 0 0 0 0 1.5.5.5 0 0 1 .5.5.75.75 0 0 0 1.5 0 2 2 0 0 0-2-2Z" clip-rule="evenodd" />
@@ -68,10 +68,10 @@
                 {% endif %}
             </div>
 
-			<button type="submit" class="btn btn-primary w-full rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 font-semibold py-3">Login to Account</button>
+			<button type="submit" class="btn btn-primary w-full rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 font-semibold py-3">{% trans "Login to Account" %}</button>
 			
             <div class="text-center text-xs text-gray-400 pt-2">
-  				Not registered? <a href="{% url 'sign_up_view' %}" class="text-primary font-semibold hover:underline">Create account</a>
+  				{% trans "Not registered?" %} <a href="{% url 'sign_up_view' %}" class="text-primary font-semibold hover:underline">{% trans "Create account" %}</a>
 			</div>
 		</form>
 	</div>

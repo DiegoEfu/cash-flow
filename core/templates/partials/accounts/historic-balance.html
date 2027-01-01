@@ -1,6 +1,5 @@
 {% extends 'base.html' %}
-{% load widget_tweaks %}
-{% load static %}
+{% load widget_tweaks static i18n %}
 
 {% block head %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.2.1/dist/chart.umd.min.js"></script>
@@ -10,10 +9,10 @@
 <div class="p-1">
     <div class="grid xl:grid-cols-3 xs:grid-cols-1">
         <div class="flex justify-center items-center p-2">
-            <a href="{% url 'general_transactions_list' %}" class="btn">Go back</a>
+            <a href="{% url 'general_transactions_list' %}" class="btn">{% trans "Go back" %}</a>
         </div>        
         <div class="p-2">
-            <h1 class="text-center text-4xl xl:text-4xl">Historic Balances</h1>
+            <h1 class="text-center text-4xl xl:text-4xl">{% trans "Historic Balances" %}</h1>
         </div>
         <div class="flex justify-center items-center flex-col p-2">
         </div>
@@ -35,17 +34,17 @@
 
     <div class="collapse bg-gray-900 mb-3">
       <input type="checkbox" checked />
-      <div class="collapse-title text-xl font-medium">Filters</div>
+      <div class="collapse-title text-xl font-medium">{% trans "Filters" %}</div>
         <div class="collapse-content">
           <form hx-get="{% url 'historic_balance_list' %}" hx-select="#items" hx-target="#items" hx-swap="outerHTML" hx-indicator="#loading-bars" hx-trigger="submit, change, keyup delay:1s">
             <div class="grid lg:grid-cols-3 md:grid-cols-1 sm:grid-cols-1 xs:grid-cols-1">
               <div class="me-4">
-                <label for="id_date_from">Year:</label> <br>
+                <label for="id_date_from">{% trans "Year:" %}</label> <br>
                 {% render_field filter.form.year class="input input-bordered w-full" %}
               </div>
 
               <div class="me-4">
-                <label for="id_date_until">Month:</label> <br>
+                <label for="id_date_until">{% trans "Month:" %}</label> <br>
                 {% render_field filter.form.month class="select select-bordered w-full" %}
               </div>
 
@@ -60,10 +59,10 @@
         <table class="table table-xs w-full text-center">
             <thead>
                 <tr class="bg-gray-900 text-white">
-                    <td>Account</td>
-                    <th>Final Balance ({{request.user.main_currency}})</th>
-                    <th>IN ({{request.user.main_currency}})</th>
-                    <th>OUT ({{request.user.main_currency}})</th>
+                    <td>{% trans "Account" %}</td>
+                    <th>{% trans "Final Balance" %} ({{request.user.main_currency}})</th>
+                    <th>{% trans "IN" %} ({{request.user.main_currency}})</th>
+                    <th>{% trans "OUT" %} ({{request.user.main_currency}})</th>
                 </tr>
             </thead>
             <tbody id="items">
@@ -92,13 +91,13 @@
                 </tr>
                 {% endfor %}
                 <tr>
-                  <td>Monthly Exchange Differences</td>
-                  <td><span class="tooltip tooltip-left" data-tip="This is not considered when calculating current balance, it is just an indicator.">({{total_exchange_diff|default:0.00}})</span></td>
+                  <td>{% trans "Monthly Exchange Differences" %}</td>
+                  <td><span class="tooltip tooltip-left" data-tip="{% trans 'This is not considered when calculating current balance, it is just an indicator.' %}">({{total_exchange_diff|default:0.00}})</span></td>
                   <td><span class="tooltip tooltip-left text-success" data-tip="{{request.user.main_currency}} {{exchange_diffs.total_in}}">{{exchange_diffs.total_in|default:0.00}}</span></td>
                   <td><span class="tooltip tooltip-left text-error" data-tip="{{request.user.main_currency}} {{exchange_diffs.total_out}}">{{exchange_diffs.total_out|default:0.00}}</span></td>
               </tr>
                 <tr class="bg-gray-900 text-white">
-                    <td class="text-right font-bold">Total:</td>
+                    <td class="text-right font-bold">{% trans "Total" %}:</td>
                     <td class="text-center font-bold">{{totals.total_balance}}</td>
                     <td class="text-center font-bold text-success">
                       <span class="tooltip tooltip-top text-success" data-tip="Int.: {{request.user.main_currency}} {{totals.total_internal_in}}">
@@ -116,7 +115,7 @@
                     </td>
                 </tr>
                 <tr class="bg-gray-900 text-white">
-                    <td colspan="2" class="text-right font-bold">Total CashFlow:</td>
+                    <td colspan="2" class="text-right font-bold">{% trans "Total CashFlow" %}:</td>
                     <td colspan="2" class="text-center font-bold {% if total_cash_flow < 0 %} text-error {% elif total_cash_flow > 0 %} text-success {% endif %}">{{total_cash_flow}}</td>
                 </tr>
             </tbody>

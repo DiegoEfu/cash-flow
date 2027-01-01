@@ -1,13 +1,13 @@
-{% load widget_tweaks %}
+{% load widget_tweaks i18n %}
  
 <div class="max-w-2xl mx-auto space-y-6">
     <div class="flex items-center justify-between">
         <a href="{% url 'exchange_rate_list' %}" class="btn btn-ghost btn-sm rounded-xl gap-2 text-gray-400 hover:text-white border border-white/10">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-            Go back
+            {% trans "Go back" %}
         </a>
         <h1 class="text-2xl font-bold text-white">
-            {% if edit %}Update Exchange Rates{% else %}Register Exchange Rate{% endif %}
+            {% if edit %}{% trans "Update Exchange Rates" %}{% else %}{% trans "Register Exchange Rate" %}{% endif %}
         </h1>
         <div></div>
     </div>
@@ -17,7 +17,7 @@
             {% csrf_token %}
 
             <div class="form-control w-full">
-                <label for="date" class="label text-sm font-semibold text-gray-300">Date</label>
+                <label for="date" class="label text-sm font-semibold text-gray-300">{% trans "Date" %}</label>
                 <input type="date" name="date" id="date" class="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" required>
             </div>
 
@@ -25,15 +25,15 @@
                 <table class="table w-full text-left">
                     <thead class="bg-base-200/50 text-gray-300 text-xs">
                         <tr>
-                            <th>Rate</th>
-                            <th>Base Currency</th>
-                            <th>Ref. Currency</th>
+                            <th>{% trans "Rate" %}</th>
+                            <th>{% trans "Base Currency" %}</th>
+                            <th>{% trans "Ref. Currency" %}</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr class="hover:bg-base-100/30">
                             <td>
-                                <input type="number" step="0.0001" name="rate" id="rate" class="input input-bordered input-sm w-full rounded-lg bg-base-100/50" placeholder="e.g. 1.05" required>
+                                <input type="number" step="0.0001" name="rate" id="rate" class="input input-bordered input-sm w-full rounded-lg bg-base-100/50" placeholder="{% trans 'e.g. 1.05' %}" required>
                             </td>
                             <td>
                                 <select name="base_currency" id="base_currency" class="select select-bordered select-sm w-full rounded-lg bg-base-100/50" required>
@@ -54,7 +54,7 @@
 
             <div class="pt-2 flex justify-end">
                 <button type="submit" class="btn btn-primary rounded-xl px-8 shadow-lg shadow-primary/25 hover:shadow-primary/40 font-semibold">
-                    Save Exchange Rate
+                    {% trans "Save Exchange Rate" %}
                 </button>
             </div>
         </form>
