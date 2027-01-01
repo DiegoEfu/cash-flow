@@ -69,6 +69,7 @@ urlpatterns = [
     # TRANSACTIONS VIEWS
     path('transactions/general/', GeneralTransactionListView.as_view(), name="general_transactions_list"),
     path('transactions/detail/<str:pk>/', transaction_detail, name="transaction_detail"),
+    path('transactions/voucher/<str:pk>/', serve_transaction_voucher, name="transaction_voucher"),
     path('transactions/<str:pk>/', TransactionListView.as_view(), name="transactions_list"),
     path('transactions/create/<str:pk>/', TransactionCreation.as_view(), name="transaction_creation"),
     path('transactions/update/<str:pk>/', TransactionUpdate.as_view(), name="transaction_update"),
@@ -80,6 +81,7 @@ urlpatterns = [
 
     # TAGS VIEWS
     path('tags/', TagListView.as_view(), name="tag_list"),
+    path('tags/report/', TagCashFlowReportView.as_view(), name="tag_cash_flow_report"),
     path('tags/create/', TagCreation.as_view(), name="tag_creation"),
     path('tags/update/<str:pk>/', TagUpdate.as_view(), name="tag_update"),
     path('tags/delete/<str:pk>/', TagDelete.as_view(), name="tag_delete"),
@@ -100,9 +102,13 @@ urlpatterns = [
 
     # USER MANAGEMENT VIEWS
     path('user/change-password/', ChangePasswordView.as_view(), name="change_password"),
+    path('users/', AdminUserListView.as_view(), name="admin_user_list"),
+    path('users/<int:pk>/', AdminUserDetailView.as_view(), name="admin_user_detail"),
+    path('users/<int:pk>/edit/', AdminUserUpdateView.as_view(), name="admin_user_update"),
 
     # EXCHANGE RATE VIEWS
     path('exchange-rate/', ExchangeRateListView.as_view(), name="exchange_rate_list"),
+    path('exchange-rate/history/', exchange_rate_history_api, name="exchange_rate_history_api"),
     path('exchange-rate/update/', UpdateExchangeRatesView.as_view(), name="update_exchange_rates"),
     path('exchange-rate/fetch-bcv/', fetch_bcv_rates, name="fetch_bcv_rates"),
 ]

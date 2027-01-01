@@ -32,8 +32,8 @@ class Command(BaseCommand):
         return totals
 
     def handle(self, *args, **options):
-        # Desactiva advertencia por poblemas de SSL en la página del BCV
-        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning) 
+        import os
+        bcv_verify = os.environ.get('BCV_CA_BUNDLE') or True
 
         def numero_mes(mes):
             if mes == 'Diciembre':
@@ -70,7 +70,7 @@ class Command(BaseCommand):
         response = ''
         while response == '':
             try:
-                response = requests.get('https://www.bcv.org.ve/', verify=False)
+                response = requests.get('https://www.bcv.org.ve/', verify=bcv_verify, timeout=10)
                 break
             except Exception as e:
                 return None

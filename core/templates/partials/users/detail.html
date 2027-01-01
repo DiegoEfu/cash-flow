@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="space-y-6 py-4">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div class="flex items-center gap-4 text-center sm:text-left">
+      <div class="w-14 h-14 rounded-2xl bg-primary/20 border border-primary/30 text-primary flex items-center justify-center font-extrabold text-2xl shrink-0">
+        {{target_user.first_name|slice:":1"|upper|default:target_user.username|slice:":1"|upper|default:"U"}}
+      </div>
+      <div class="space-y-0.5">
+        <div class="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+          <h1 class="text-2xl font-extrabold text-white">{{target_user.get_full_name|default:target_user.username|default:'Sin nombre'}}</h1>
+          {% if target_user.is_active %}<span class="badge badge-xs badge-success">Activo</span>{% else %}<span class="badge badge-xs badge-error">Inactivo</span>{% endif %}
+          {% if target_user.is_superuser %}<span class="badge badge-xs badge-warning">Superuser</span>{% elif target_user.is_staff %}<span class="badge badge-xs badge-info">Staff</span>{% endif %}
+        </div>
+        <p class="text-xs text-gray-400 font-mono">
+          @{{target_user.username|default:'(sin username)'}} · {{target_user.email|default:'Sin correo'}} · Moneda: {{main_currency.code|default:'Sin definir'}}
+        </p>
+        <p class="text-[10px] text-gray-500">
+          Registro: {{target_user.date_joined|date:"Y-m-d H:i"}} · Último acceso: {% if target_user.last_login %}{{target_user.last_login|date:"Y-m-d H:i"}}{% else %}Nunca{% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <a href="{% url 'admin_user_list' %}" class="btn btn-sm btn-ghost border border-white/10 rounded-xl">← Usuarios</a>
+      <a href="{% url 'admin_user_update' pk=target_user.pk %}" class="btn btn-sm btn-primary rounded-xl px-5 font-semibold shadow-lg shadow-primary/20">
+        Editar Datos / Contraseña
+      </a>
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="space-y-2">
+    {% for message in messages %}
+    <div class="alert {% if 'success' in message.tags %}alert-success{% elif 'warning' in message.tags %}alert-warning{% else %}alert-info{% endif %} rounded-2xl shadow-lg border border-white/10 text-sm">
+      <span>{{message}}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Main Indicators -->
+  <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Balance Total</span>
+      <p class="text-lg font-extrabold text-white font-mono mt-1">
+        {% if total_balance_mc is not None %}{{main_currency.code}} {{total_balance_mc|floatformat:2}}{% else %}-{% endif %}
+      </p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Asignado a Tags</span>
+      <p class="text-lg font-extrabold text-success font-mono mt-1">
+        {% if total_assigned_mc is not None %}{{main_currency.code}} {{total_assigned_mc|floatformat:2}}{% else %}-{% endif %}
+      </p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Disponible</span>
+      <p class="text-lg font-extrabold text-warning font-mono mt-1">
+        {% if total_available_mc is not None %}{{main_currency.code}} {{total_available_mc|floatformat:2}}{% else %}-{% endif %}
+      </p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Flujo Mes Actual</span>
+      <p class="text-lg font-extrabold font-mono mt-1 {% if month_cash_flow >= 0 %}text-success{% else %}text-error{% endif %}">
+        {% if main_currency %}{% if month_cash_flow > 0 %}+{% endif %}{{main_currency.code}} {{month_cash_flow|floatformat:2}}{% else %}-{% endif %}
+      </p>
+      <span class="text-[10px] text-gray-400 font-mono">+{{month_income|floatformat:2}} / -{{month_expense|floatformat:2}}</span>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Prom. Gasto Ext.</span>
+      <p class="text-lg font-extrabold text-error font-mono mt-1">
+        {% if main_currency %}{{main_currency.code}} {{avg_monthly_ext_exp|floatformat:2}}{% else %}-{% endif %}
+      </p>
+      <span class="text-[10px] text-gray-400">{% if runway_months is not None %}Runway: <b class="text-info">{{runway_months}}m</b>{% else %}Sin gastos ext.{% endif %}</span>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Transacciones</span>
+      <p class="text-lg font-extrabold text-white font-mono mt-1">{{total_txs_count}}</p>
+    </div>
+  </div>
+
+  <!-- Liquidity by Currency -->
+  {% if liquidity_rows %}
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 space-y-3">
+    <h2 class="text-sm font-bold text-white uppercase tracking-wide">Liquidez por Moneda (cuentas visibles)</h2>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
+      {% for row in liquidity_rows %}
+      <div class="bg-base-200/40 rounded-2xl p-3 border border-white/5 space-y-1">
+        <div class="flex items-center justify-between">
+          <span class="badge badge-sm badge-primary font-bold">{{row.currency.code}}</span>
+          <span class="text-[10px] text-gray-400 font-sans">{{row.accounts}} cta(s) · {{row.share_pct}}%</span>
+        </div>
+        <p class="text-base font-extrabold text-white">{{row.currency.code}} {{row.total_native|floatformat:2}}</p>
+        {% if row.eq_mc is not None %}
+        <p class="text-[11px] text-success">Eq. {{main_currency.code}} {{row.eq_mc|floatformat:2}}</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Accounts Table -->
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 space-y-3">
+    <h2 class="text-sm font-bold text-white uppercase tracking-wide">Cuentas ({{account_rows|length}})</h2>
+    <div class="overflow-x-auto">
+      <table class="table table-xs w-full text-center font-mono">
+        <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
+          <tr>
+            <th class="text-left">Cuenta</th>
+            <th>Estado</th>
+            <th>Moneda</th>
+            <th class="text-right">Balance Nativo</th>
+            <th class="text-right">Eq. {{main_currency.code|default:'MC'}}</th>
+            <th class="text-right">Asignado</th>
+            <th class="text-right">Disponible</th>
+            <th>Txs</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-xs">
+          {% for row in account_rows %}
+          <tr class="hover:bg-base-100/30 {% if not row.account.visible %}opacity-60{% endif %}">
+            <td class="text-left font-bold text-white font-sans">{{row.account.name}}</td>
+            <td>
+              {% if row.account.visible %}<span class="badge badge-xs badge-success font-sans">Visible</span>{% else %}<span class="badge badge-xs badge-ghost font-sans">Oculta</span>{% endif %}
+            </td>
+            <td><span class="badge badge-xs badge-ghost border-white/10">{{row.account.currency.code}}</span></td>
+            <td class="text-right text-white font-bold">{{row.account.current_balance|floatformat:2}}</td>
+            <td class="text-right text-success font-bold">{% if row.balance_mc is not None %}{{row.balance_mc|floatformat:2}}{% else %}-{% endif %}</td>
+            <td class="text-right text-gray-300">{{row.account.assigned_total|floatformat:2}}</td>
+            <td class="text-right {% if row.available_native < 0 %}text-error font-bold{% else %}text-warning{% endif %}">{{row.available_native|floatformat:2}}</td>
+            <td class="text-gray-400">{{row.tx_count}}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="text-center py-4 text-gray-400 font-sans">Este usuario no tiene cuentas registradas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tags Table -->
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 space-y-3">
+    <h2 class="text-sm font-bold text-white uppercase tracking-wide">Tags ({{tag_rows|length}})</h2>
+    <div class="overflow-x-auto">
+      <table class="table table-xs w-full text-center font-mono">
+        <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
+          <tr>
+            <th class="text-left">Etiqueta</th>
+            <th class="text-right">Meta Mensual</th>
+            <th class="text-right">Asignado ({{main_currency.code|default:'MC'}})</th>
+            <th class="text-right">Gastado Mes</th>
+            <th class="text-left">Distribución</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-xs">
+          {% for row in tag_rows %}
+          <tr class="hover:bg-base-100/30">
+            <td class="text-left font-bold text-white font-sans">{{row.tag.name}}</td>
+            <td class="text-right text-gray-300">{{row.tag.month_goal|default:'0.00'|floatformat:2}}</td>
+            <td class="text-right text-success font-bold">{% if row.total_mc is not None %}{{row.total_mc|floatformat:2}}{% else %}-{% endif %}</td>
+            <td class="text-right text-error font-bold">{{row.spent_mc|floatformat:2}}</td>
+            <td class="text-left">
+              <div class="flex flex-wrap gap-1">
+                {% for d in row.distribution %}
+                <span class="badge badge-xs badge-ghost border-white/10 text-[10px]">
+                  {{d.account.name}}: <b class="text-success ml-1">{{d.account.currency.code}} {{d.amount}}</b>
+                </span>
+                {% empty %}
+                <span class="text-[10px] text-gray-500 italic font-sans">Sin fondos asignados</span>
+                {% endfor %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center py-4 text-gray-400 font-sans">Este usuario no tiene etiquetas registradas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Recent Transactions -->
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 space-y-3">
+    <h2 class="text-sm font-bold text-white uppercase tracking-wide">Últimas 15 Transacciones</h2>
+    <div class="overflow-x-auto">
+      <table class="table table-xs w-full text-center font-mono">
+        <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
+          <tr>
+            <th>Fecha</th>
+            <th class="text-left">Cuenta</th>
+            <th class="text-left">Descripción</th>
+            <th>Tag</th>
+            <th>Tipo</th>
+            <th class="text-right">Monto</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-xs">
+          {% for tx in recent_txs %}
+          <tr class="hover:bg-base-100/30">
+            <td class="whitespace-nowrap text-gray-400">{{tx.date|date:"Y-m-d H:i"}}</td>
+            <td class="text-left text-primary font-sans font-semibold">{{tx.from_account.name|default:'(Sin cuenta)'}}</td>
+            <td class="text-left text-white font-sans max-w-[240px] truncate">{{tx.description|default:'-'}}</td>
+            <td>{% if tx.tag %}<span class="badge badge-xs badge-ghost font-sans">{{tx.tag.name}}</span>{% else %}-{% endif %}</td>
+            <td>
+              <span class="badge badge-xs {% if tx.transaction_type == '+' %}badge-success{% else %}badge-error{% endif %} text-white">
+                {% if tx.transaction_type == '+' %}+{% else %}-{% endif %}
+              </span>
+            </td>
+            <td class="text-right font-bold {% if tx.transaction_type == '+' %}text-success{% else %}text-error{% endif %}">
+              {{tx.from_account.currency.code|default:main_currency.code|default:''}} {{tx.amount|floatformat:2}}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-center py-4 text-gray-400 font-sans">Sin transacciones registradas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -13,12 +13,12 @@ class Command(BaseCommand):
         month = 12
         while True:
             for tag in Tag.objects.all():
-                total_assigned_main_currency = sum(
-                    convert_all(
-                        [{'total': moneytag.amount, 'currency': moneytag.account.currency.pk}],
-                        tag.user.main_currency.pk
-                    )
-                    for moneytag in tag.money_tags.all()
+                total_assigned_main_currency = convert_all(
+                    [
+                        {'total': moneytag.amount, 'currency': moneytag.account.currency.pk}
+                        for moneytag in tag.money_tags.filter(account__visible=True)
+                    ],
+                    tag.user.main_currency.currency.pk
                 )
 
                 if(month == 5):

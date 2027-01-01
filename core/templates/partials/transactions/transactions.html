@@ -149,7 +149,7 @@
                             <span class="badge badge-warning badge-xs ml-1 font-sans">On Hold</span>
                             {% endif %}
                         </td>
-                        <td data-tip="{{transaction.transaction.tag|default:''}}" class="font-medium text-white max-w-[200px] truncate {% if transaction.transaction.tag %}tooltip tooltip-top cursor-help{% endif %}">
+                        <td data-tip="{{transaction.transaction.tag|default:''}}" class="font-medium text-white max-w-[200px]  {% if transaction.transaction.tag %}tooltip tooltip-top cursor-help{% endif %}">
                             {{transaction.transaction.description|default:'-'}}
                         </td>
                         <td>
@@ -184,7 +184,7 @@
                               <a hx-target="main" hx-get="{% url 'transaction_update' pk=transaction.transaction.pk %}" class="btn btn-xs btn-ghost text-primary hover:bg-primary/10">Edit</a>
                               <a hx-target="closest tr" hx-confirm="Are you sure you want to delete this transaction?" hx-delete="{% url 'transaction_delete' pk=transaction.transaction.pk %}" class="btn btn-xs btn-ghost text-error hover:bg-error/10">Delete</a>
                               {% if transaction.transaction.voucher %}
-                              <a class="btn btn-xs btn-outline border-white/10" target="_blank" href="{{transaction.transaction.voucher.url}}">PDF</a>
+                              <a class="btn btn-xs btn-outline border-white/10" target="_blank" href="{% url 'transaction_voucher' pk=transaction.transaction.pk %}">PDF</a>
                               {% endif %}
                           </div>
                         </td>
