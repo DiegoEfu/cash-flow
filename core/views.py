@@ -3603,6 +3603,58 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             'month_dev_pcts': [float(m['dev_pct']) if m['dev_pct'] is not None else 0.0 for m in global_monthly_summary],
         }
 
+        # Build historical external expense averages (read-only, across ALL history for selected tags + overall)
+        all_ext_exp_qs = Transaction.objects.select_related(
+            'from_account', 'from_account__currency', 'tag', 'exchange_rate'
+        ).filter(
+            Q(from_account__owner=request.user) | Q(user=request.user),
+            transaction_type='-',
+            hold=False,
+            internal=False,
+            opening=False,
+        ).exclude(from_account__visible=False)
+        all_ext_exp_list = list(all_ext_exp_qs)
+        to_mc_hist = self._build_tx_converter(all_ext_exp_list, main_currency_pk)
+
+        ext_global_months = {}
+        ext_global_total = Decimal('0')
+        ext_global_count = 0
+        ext_by_tag = {}
+        for tx in all_ext_exp_list:
+            val = to_mc_hist(tx)
+            ym = (tx.date.year, tx.date.month)
+            ext_global_months[ym] = ext_global_months.get(ym, Decimal('0')) + val
+            ext_global_total += val
+            ext_global_count += 1
+            tkey = str(tx.tag_id) if tx.tag_id else '__none__'
+            tname = tx.tag.name if tx.tag else '(Sin etiqueta)'
+            entry = ext_by_tag.setdefault(tkey, {'name': tname, 'total': Decimal('0'), 'count': 0, 'months': set()})
+            entry['total'] += val
+            entry['count'] += 1
+            entry['months'].add(ym)
+
+        ext_n_months = len(ext_global_months)
+        ext_overall_avg_month = round(ext_global_total / Decimal(ext_n_months), 2) if ext_n_months else Decimal('0.00')
+        ext_overall_avg_tx = round(ext_global_total / Decimal(ext_global_count), 2) if ext_global_count else Decimal('0.00')
+        ext_tag_averages = []
+        allowed_tag_keys = {str(t.pk) for t in tags_to_report}
+        if not selected_tag_id:
+            allowed_tag_keys.add('__none__')
+        for tkey, entry in ext_by_tag.items():
+            if tkey not in allowed_tag_keys:
+                continue
+            m_act = len(entry['months'])
+            ext_tag_averages.append({
+                'name': entry['name'],
+                'total': round(entry['total'], 2),
+                'count': entry['count'],
+                'active_months': m_act,
+                'avg_per_active_month': round(entry['total'] / Decimal(m_act), 2) if m_act else Decimal('0.00'),
+                'avg_per_global_month': round(entry['total'] / Decimal(ext_n_months), 2) if ext_n_months else Decimal('0.00'),
+                'avg_per_tx': round(entry['total'] / Decimal(entry['count']), 2) if entry['count'] else Decimal('0.00'),
+            })
+        ext_tag_averages.sort(key=lambda r: r['avg_per_active_month'], reverse=True)
+
         context = {
             'mode': mode,
             'year': year,
@@ -3625,6 +3677,12 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             'total_tx_count': total_tx_count,
             'active_tags_count': active_tags_count,
             'total_tags_count': len(tags_to_report),
+            'ext_global_total': round(ext_global_total, 2),
+            'ext_global_count': ext_global_count,
+            'ext_n_months': ext_n_months,
+            'ext_overall_avg_month': ext_overall_avg_month,
+            'ext_overall_avg_tx': ext_overall_avg_tx,
+            'ext_tag_averages': ext_tag_averages,
             'chart_data': chart_data,
         }
         return render(request, self.template_name, context)

@@ -179,6 +179,70 @@
   </div>
   {% endif %}
 
+  <!-- Historical External Expense Averages Panel (Read-only calculation) -->
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">Gastos Externos Promedio (Histórico General y por Etiqueta)</h2>
+        <p class="text-[11px] text-gray-400">
+          Calculado sobre todas las salidas externas efectivas ({{ext_global_count}} txs en {{ext_n_months}} meses activos) usando tasa histórica.
+        </p>
+      </div>
+      <div class="flex items-center gap-3 text-xs font-mono">
+        <div class="bg-base-200/50 border border-white/10 px-3 py-1.5 rounded-xl">
+          <span class="text-gray-400 font-sans text-[10px] block">Prom. Mensual General</span>
+          <span class="text-error font-extrabold">{{main_currency.code}} {{ext_overall_avg_month|floatformat:2}}/mes</span>
+        </div>
+        <div class="bg-base-200/50 border border-white/10 px-3 py-1.5 rounded-xl">
+          <span class="text-gray-400 font-sans text-[10px] block">Prom. por Transacción</span>
+          <span class="text-warning font-extrabold">{{main_currency.code}} {{ext_overall_avg_tx|floatformat:2}}/tx</span>
+        </div>
+      </div>
+    </div>
+
+    {% if ext_tag_averages %}
+    <div class="overflow-x-auto max-h-72">
+      <table class="table table-xs w-full text-center font-mono">
+        <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans sticky top-0 bg-base-200/90">
+          <tr>
+            <th class="text-left">Etiqueta</th>
+            <th class="text-right">Total ({{main_currency.code}})</th>
+            <th>Txs</th>
+            <th>Meses Act.</th>
+            <th class="text-right">Prom. / Mes Activo</th>
+            <th class="text-right">Prom. / Mes Global</th>
+            <th class="text-right">Prom. / Tx</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-xs">
+          {% for row in ext_tag_averages %}
+          <tr class="hover:bg-base-100/30">
+            <td class="text-left font-bold text-white font-sans">{{row.name}}</td>
+            <td class="text-right text-error">{{row.total|floatformat:2}}</td>
+            <td class="text-gray-400">{{row.count}}</td>
+            <td class="text-gray-400">{{row.active_months}}</td>
+            <td class="text-right text-error font-bold">{{row.avg_per_active_month|floatformat:2}}</td>
+            <td class="text-right text-gray-300">{{row.avg_per_global_month|floatformat:2}}</td>
+            <td class="text-right text-warning">{{row.avg_per_tx|floatformat:2}}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="border-t border-white/15 font-bold text-white text-xs">
+          <tr>
+            <td class="text-left font-sans">TOTAL GENERAL</td>
+            <td class="text-right text-error">{{ext_global_total|floatformat:2}}</td>
+            <td>{{ext_global_count}}</td>
+            <td>{{ext_n_months}}</td>
+            <td class="text-right text-error">{{ext_overall_avg_month|floatformat:2}}</td>
+            <td class="text-right text-gray-300">{{ext_overall_avg_month|floatformat:2}}</td>
+            <td class="text-right text-warning">{{ext_overall_avg_tx|floatformat:2}}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+
   <!-- Relative Deviations Panel -->
   <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
