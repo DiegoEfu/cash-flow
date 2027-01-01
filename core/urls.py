@@ -63,6 +63,7 @@ urlpatterns = [
 
     # ACCOUNT VIEWS
     path('accounts/', AccountListView.as_view(), name="account_list"),
+    path('accounts/report/', AccountCashFlowReportView.as_view(), name="account_cash_flow_report"),
     path('accounts/create/', AccountCreation.as_view(), name="account_creation"),
     path('accounts/update/<str:pk>/', AccountUpdate.as_view(), name="account_update"),
 
