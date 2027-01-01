@@ -1,10 +1,13 @@
+from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404
 
 from reports.pdf import *
 from core.models import Account
 
 # Create your views here.
 
+@login_required
 def monthly_transactions_report(request, account):
     '''
     Summary:
@@ -20,13 +23,11 @@ def monthly_transactions_report(request, account):
 
     year = request.GET.get('year')
     month = request.GET.get('month')
-    account = Account.objects.get(id=account)
-    
-    if account.owner != request.user:
-        return HttpResponseForbidden()
+    account = get_object_or_404(Account, id=account, owner=request.user)
 
     return generate_monthly_transactions_report(request, account, year, month)
 
+@login_required
 def monthly_report_general(request):
     '''
     Summary:
@@ -47,6 +48,7 @@ def monthly_report_general(request):
 
     return generate_monthly_transactions_report_all_accounts(request, year, month)
 
+@login_required
 def yearly_report_general(request):
     '''
     Summary:
@@ -66,6 +68,7 @@ def yearly_report_general(request):
 
     return generate_yearly_transactions_report_all_accounts(request, year)
 
+@login_required
 def yearly_transactions_report(request, account):
     '''
     Summary:
@@ -80,13 +83,11 @@ def yearly_transactions_report(request, account):
     '''
 
     year = request.GET.get('year')
-    account = Account.objects.get(id=account)
-    
-    if account.owner != request.user:
-        return HttpResponseForbidden()
+    account = get_object_or_404(Account, id=account, owner=request.user)
 
     return generate_yearly_transactions_report(request, account, year)
 
+@login_required
 def tag_report(request):
     '''
     Summary:
@@ -104,6 +105,7 @@ def tag_report(request):
 
     return generate_current_tags_report(request)
 
+@login_required
 def current_balances_accounts(request):
     '''
     Summary:

@@ -252,7 +252,8 @@ def scrape_bcv_rates():
     Returns a dict with 'success': True, 'date', 'dolar', 'euro', 'yuan', 'lira', 'rublo',
     or {'success': False, 'error': ...} upon failure.
     """
-    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    import os
+    bcv_verify = os.environ.get('BCV_CA_BUNDLE') or True
 
     def numero_mes(mes):
         meses = {
@@ -273,7 +274,7 @@ def scrape_bcv_rates():
             return datetime.date.today().strftime('%Y-%m-%d')
 
     try:
-        response = requests.get('https://www.bcv.org.ve/', verify=False, timeout=10)
+        response = requests.get('https://www.bcv.org.ve/', verify=bcv_verify, timeout=10)
         if response.status_code != 200:
             return {'success': False, 'error': f'HTTP status {response.status_code}'}
         soup = BeautifulSoup(response.text, 'lxml')
@@ -303,6 +304,8 @@ def scrape_bcv_rates():
             'lira': valor_lira,
             'rublo': valor_rublo,
         }
+    except requests.exceptions.SSLError as e:
+        return {'success': False, 'error': f'TLS verification failed ({e}). Configure BCV_CA_BUNDLE with the BCV CA certificate if needed.'}
     except Exception as e:
         return {'success': False, 'error': str(e)}
 
@@ -321,8 +324,7 @@ def get_new_exchange_rate():
             None
         """
 
-        # Desactiva advertencia por poblemas de SSL en la página del BCV
-        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning) 
+        # Uses system CA certificates (or BCV_CA_BUNDLE env var if configured)
 
         def numero_mes(mes):
             if mes == 'Diciembre':
@@ -356,10 +358,13 @@ def get_new_exchange_rate():
             fecha[1] = str(numero_mes(fecha[1]))
             return '-'.join(fecha)
 
+        import os
+        bcv_verify = os.environ.get('BCV_CA_BUNDLE') or True
+
         response = ''
         while response == '':
             try:
-                response = requests.get('https://www.bcv.org.ve/', verify=False)
+                response = requests.get('https://www.bcv.org.ve/', verify=bcv_verify, timeout=10)
                 break
             except Exception as e:
                 return None

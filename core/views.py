@@ -13,13 +13,14 @@ from django.db.models import Sum, F, Prefetch, Case, When, Q, Value
 from django.db.models.functions import Coalesce
 from django.db.models import DecimalField
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, HttpResponseBadRequest, JsonResponse
+from django.conf import settings
+from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, HttpResponseBadRequest, JsonResponse, FileResponse, Http404
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 
-from django.contrib.auth import logout
+from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView
 from django.views.generic import FormView, ListView
 from django.contrib import messages
@@ -31,6 +32,13 @@ from .utils import get_current_exchange_rates, get_exchange_rates_as_of, update_
 from decimal import Decimal
 import calendar
 import datetime
+import os
+
+
+class SuperuserRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Restricts access strictly to authenticated superusers (HTTP 403 otherwise)."""
+    def test_func(self):
+        return bool(self.request.user and self.request.user.is_superuser)
 
 from .forms import *
 from .models import *
@@ -339,6 +347,8 @@ class SignUpView(FormView):
             res = super().form_valid(form)
 
             form.instance.is_active = True
+            form.instance.is_staff = False
+            form.instance.is_superuser = False
             form.instance.username = form.instance.email
             form.save()
 
@@ -638,7 +648,7 @@ class AccountListView(GeneralListView):
         if(request.POST.get('pk')):
             try:
                 with transaction.atomic():
-                    account = Account.objects.get(pk=request.POST['pk'])
+                    account = Account.objects.get(pk=request.POST['pk'], owner=request.user)
                     account.visible = False
                     account.save()
 
@@ -832,7 +842,8 @@ class AccountUpdate(AccountCreation):
         """
 
         with transaction.atomic():
-            form = self.form_class(form.data, instance=Account.objects.get(pk=self.kwargs['pk']))
+            instance = get_object_or_404(Account, pk=self.kwargs['pk'], owner=self.request.user)
+            form = self.form_class(form.data, instance=instance)
             form.save()
 
             messages.success(self.request, "The Account has been updated successfully.")
@@ -871,7 +882,7 @@ class AccountUpdate(AccountCreation):
         Returns:
         dict[str, Any]: A dictionary of context variables.
         """
-        instance = Account.objects.get(pk=self.kwargs['pk'])
+        instance = get_object_or_404(Account, pk=self.kwargs['pk'], owner=self.request.user)
         return {**super().get_context_data(**kwargs), 'form': self.form_class(instance=instance), 'edit': True}
 
 # TRANSACTIONS VIEWS
@@ -931,12 +942,13 @@ class TransactionListView(GeneralListView):
         Returns:
         QuerySet[Any]: The filtered and annotated transactions.
         """
+        account = get_object_or_404(Account, pk=self.kwargs['pk'], owner=self.request.user)
         return self.filter_class(
             self.request.GET,
             queryset=self.model.objects.select_related(
                 'exchange_rate', 'tag'
             ).filter(
-                from_account=Account.objects.get(pk=self.kwargs['pk']),
+                from_account=account,
             ).annotate(
                 previous_value=F('amount') / F('exchange_rate__exchange_rate'),
             )
@@ -960,7 +972,7 @@ class TransactionListView(GeneralListView):
         """
 
         context = super().get_context_data(**kwargs)
-        account = Account.objects.filter(pk=self.kwargs['pk']).select_related('currency').first()
+        account = get_object_or_404(Account.objects.select_related('currency'), pk=self.kwargs['pk'], owner=self.request.user)
         exchange_rates = get_current_exchange_rates()
         main_pk = self.request.user.main_currency.currency.pk
         
@@ -1003,7 +1015,7 @@ class TransactionListView(GeneralListView):
 
         return context
 
-class TransactionCreation(FormView):
+class TransactionCreation(LoginRequiredMixin, FormView):
     """
     Summary:
     This view handles the creation of a transaction from a given account.
@@ -1039,9 +1051,10 @@ class TransactionCreation(FormView):
         """
         
         with transaction.atomic():
-            account = Account.objects.get(pk=self.kwargs['pk'] if not account else account)
+            account = get_object_or_404(Account, pk=self.kwargs['pk'] if not account else account, owner=self.request.user)
 
             form.instance.from_account = account
+            form.instance.user = self.request.user
             form.instance.exchange_rate = find_transaction_fitting_exchange_rate(account.currency, self.request.user.main_currency.currency, form.instance.date)
             form.save()
 
@@ -1050,8 +1063,9 @@ class TransactionCreation(FormView):
                 account.current_balance += amount
                 account.save()
 
-                if(form.data['tag']):
-                    tag, _ = MoneyTag.objects.get_or_create(tag=Tag.objects.get(pk=form.data['tag']), account=account)
+                if(form.data.get('tag')):
+                    tag_obj = get_object_or_404(Tag, pk=form.data['tag'], user=self.request.user)
+                    tag, _ = MoneyTag.objects.get_or_create(tag=tag_obj, account=account)
 
                     if form.data['transaction_type'] == '+':
                         tag.amount += Decimal(amount)
@@ -1177,8 +1191,8 @@ class TransactionCreation(FormView):
         HttpResponse: The rendered template with the invalid form.
         """
         messages.error(self.request, "An error has ocurred while creating your Transaction.")
-        print(form.errors)
-        return render(self.request, 'partials/transactions/form.html', {'form': form, 'account': Account.objects.get(pk=self.kwargs['pk'])})
+        account = get_object_or_404(Account, pk=self.kwargs['pk'], owner=self.request.user)
+        return render(self.request, 'partials/transactions/form.html', {'form': form, 'account': account})
     
     def get_form(self, form_class = None):
         """
@@ -1208,7 +1222,7 @@ class TransactionCreation(FormView):
         dict: A dictionary containing the context data for rendering the TransactionCreation view.
         """
         context = super().get_context_data(**kwargs)
-        context['account'] = Account.objects.filter(pk=self.kwargs['pk']).select_related('currency').first()
+        context['account'] = get_object_or_404(Account.objects.select_related('currency'), pk=self.kwargs['pk'], owner=self.request.user)
         context['tags'] = MoneyTag.objects.filter(account=context['account']).select_related('tag').all()
         return context
 
@@ -1248,7 +1262,7 @@ class TransactionUpdate(TransactionCreation):
         HttpResponse: A redirect response to the transaction's page after the form is successfully processed.
         """
         with transaction.atomic():
-            transaction_instance = Transaction.objects.get(pk=self.kwargs['pk'])
+            transaction_instance = get_object_or_404(Transaction, pk=self.kwargs['pk'], from_account__owner=self.request.user)
             form = self.form_class(form.data, form.files, instance=transaction_instance)
             account = transaction_instance.from_account
             form.instance.exchange_rate = find_transaction_fitting_exchange_rate(account.currency, self.request.user.main_currency.currency, form.instance.date)
@@ -1272,7 +1286,8 @@ class TransactionUpdate(TransactionCreation):
                         old_tag.save()
 
                     amount = abs(amount)  
-                    new_tag = MoneyTag.objects.get(tag__pk=self.request.POST['tag'], account=account)                  
+                    new_tag_obj = get_object_or_404(Tag, pk=self.request.POST['tag'], user=self.request.user)
+                    new_tag, _ = MoneyTag.objects.get_or_create(tag=new_tag_obj, account=account, defaults={'amount': Decimal('0.00')})
                     if(form.data['transaction_type'] == '-'):
                         self.update_tags_and_accounts(amount, account, new_tag)
                     else:                      
@@ -1324,7 +1339,7 @@ class TransactionUpdate(TransactionCreation):
         Returns:
         HttpResponse: The response to render the form with errors.
         """
-        instance = Transaction.objects.get(pk=self.kwargs['pk'])
+        instance = get_object_or_404(Transaction, pk=self.kwargs['pk'], from_account__owner=self.request.user)
         return render(self.request, 'partials/transactions/form.html', {'form': form, 'edit': True, 'account': instance.from_account})
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
@@ -1338,7 +1353,7 @@ class TransactionUpdate(TransactionCreation):
         Returns:
         dict: A dictionary containing the context data for rendering the TransactionUpdate view.
         """
-        instance = Transaction.objects.get(pk=self.kwargs['pk'])
+        instance = get_object_or_404(Transaction, pk=self.kwargs['pk'], from_account__owner=self.request.user)
         return {**super().get_context_data(**kwargs), 'account': instance.from_account, 'form': self.form_class(instance=instance), 'edit': True}
 
 class TransactionDelete(LoginRequiredMixin, View):
@@ -1898,7 +1913,7 @@ class TagUpdate(LoginRequiredMixin, FormView):
         dict: A dictionary containing the form kwargs.
         """
         kwargs = super().get_form_kwargs()
-        kwargs['instance'] = Tag.objects.get(pk=self.kwargs['pk'])
+        kwargs['instance'] = get_object_or_404(Tag, pk=self.kwargs['pk'], user=self.request.user)
         return kwargs
 
     def form_valid(self, form: Any):
@@ -2049,7 +2064,7 @@ class TagAssignment(LoginRequiredMixin, View):
         """
         
         context = {}
-        context['account'] = Account.objects.select_related('currency').get(pk=self.kwargs['pk'])
+        context['account'] = get_object_or_404(Account.objects.select_related('currency'), pk=self.kwargs['pk'], owner=self.request.user)
         context['forms'] = self.get_forms(context['account'], request)
         main_currency = self.request.user.main_currency.currency
         exchange_rates = get_current_exchange_rates()
@@ -2105,7 +2120,7 @@ class TagAssignment(LoginRequiredMixin, View):
         HttpResponse: A redirect response to the previous page after the form is successfully processed.
         """
         
-        account = Account.objects.get(pk=pk)
+        account = get_object_or_404(Account, pk=pk, owner=request.user)
         tags = Tag.objects.filter(user=self.request.user)
 
         with transaction.atomic():
@@ -2159,6 +2174,7 @@ def logout_view(request):
     logout(request)
     return redirect("/login")
 
+@login_required
 def graph_by_accounts(request):
     """
     Summary:
@@ -2184,6 +2200,7 @@ def graph_by_accounts(request):
 
     return JsonResponse(accounts, safe=False)
 
+@login_required
 def graph_by_tags(request):
     """
     Summary:
@@ -2207,6 +2224,7 @@ def graph_by_tags(request):
 
     return JsonResponse(accounts, safe=False)
 
+@login_required
 def daily_balance_graph(request, pk):
     """
     Summary:
@@ -2225,7 +2243,7 @@ def daily_balance_graph(request, pk):
     for that day.
     """
 
-    account = Account.objects.get(pk=pk)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
     today = datetime.date.today()
 
     balances = []    
@@ -2248,6 +2266,7 @@ def daily_balance_graph(request, pk):
 
     return JsonResponse(balances, safe=False)
 
+@login_required
 def tag_graph_by_account(request, pk):
     """
     Summary:
@@ -2265,7 +2284,7 @@ def tag_graph_by_account(request, pk):
     JsonResponse: A JSON response containing the balances of each tag and the available balance.
     """
 
-    account = Account.objects.get(pk=pk)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
     
     balances = []
     money_tags = MoneyTag.objects.filter(account=account).values('tag__name', 'amount') 
@@ -2582,7 +2601,7 @@ class TransferCreationView(TransactionCreation):
         Returns:
         HttpResponse: The rendered template as a response.
         """
-        return render(request, self.template_name, {'form': self.get_form(), 'account': Account.objects.get(pk=self.kwargs['pk'])})
+        return render(request, self.template_name, {'form': self.get_form(), 'account': get_object_or_404(Account, pk=self.kwargs['pk'], owner=request.user)})
     
     def post(self, request, *args, **kwargs):
         """
@@ -2599,8 +2618,14 @@ class TransferCreationView(TransactionCreation):
         """
         try:
             with transaction.atomic():
-                from_account = Account.objects.get(pk=self.kwargs['pk']) 
-                to_account = Account.objects.get(pk=request.POST.get('to_account'))
+                from_account = get_object_or_404(Account, pk=self.kwargs['pk'], owner=request.user)
+                to_account = get_object_or_404(Account, pk=request.POST.get('to_account'), owner=request.user)
+                tag_id = request.POST.get('tag')
+                if tag_id and tag_id != '':
+                    get_object_or_404(Tag, pk=tag_id, user=request.user)
+                deduce_tag_id = request.POST.get('deduce_from_tag')
+                if deduce_tag_id and deduce_tag_id != '':
+                    get_object_or_404(Tag, pk=deduce_tag_id, user=request.user)
                 base_amount = Decimal(request.POST.get('amount'))
                 base_amount_converted = convert_all(
                     [{'total': base_amount, 'currency': from_account.currency.pk}],
@@ -2710,6 +2735,7 @@ class TransferCreationView(TransactionCreation):
         print(f"/transactions/{self.kwargs['pk']}/")
         return redirect(f"/transactions/{self.kwargs['pk']}/")
     
+@login_required
 def transfer_update(request, pk):
     """
     Summary:
@@ -2727,9 +2753,9 @@ def transfer_update(request, pk):
     if(request.method != 'GET' or not request.GET.get('to_account') or not request.GET.get('amount')):
         return HttpResponseBadRequest("Invalid request method or missing parameters.")
    
-    from_account = Account.objects.get(pk=pk)
+    from_account = get_object_or_404(Account, pk=pk, owner=request.user)
 
-    to_account = Account.objects.get(pk=request.GET.get('to_account'))
+    to_account = get_object_or_404(Account, pk=request.GET.get('to_account'), owner=request.user)
     to_acc_currency = to_account.currency
 
     # sent and conversion
@@ -2776,6 +2802,7 @@ def transfer_update(request, pk):
         'discounted_received': discounted_received
     })
 
+@login_required
 def set_tag_amount(request, tag_id):
     """
     Summary:
@@ -2898,6 +2925,7 @@ def set_tag_amount(request, tag_id):
         messages.error(request, "An error has occurred while reallocating the tag funds.")
         return redirect('/tags/')
   
+@login_required
 def reassign_tag(request, tag_id):
     """
     Summary:
@@ -3167,7 +3195,7 @@ def calculate_all_users_balances():
         totals[user] = convert_all(balances, mc_pk, exchange_rates)
     return totals
 
-class UpdateExchangeRatesView(LoginRequiredMixin, View):
+class UpdateExchangeRatesView(SuperuserRequiredMixin, View):
     """
     View for updating all foreign currency exchange rates relative to the Dollar (USD)
     for a given date, similarly to update_exchange_rate.py.
@@ -3272,9 +3300,11 @@ class UpdateExchangeRatesView(LoginRequiredMixin, View):
 @login_required
 def fetch_bcv_rates(request):
     """
-    API endpoint to fetch live official exchange rates from BCV.
+    API endpoint to fetch live official exchange rates from BCV (superuser only).
     Returns JSON with scraped values and computed rates vs the dollar.
     """
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Only superusers can fetch or update global exchange rates.")
     res = scrape_bcv_rates()
     if not res or not res.get('success'):
         return JsonResponse({'success': False, 'error': res.get('error') if res else 'Could not connect to BCV website.'})
@@ -3988,15 +4018,33 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
         return render(request, self.template_name, context)
 
 
+@login_required
+def serve_transaction_voucher(request, pk):
+    """
+    Securely serves a transaction's uploaded voucher after verifying authentication,
+    object ownership (or superuser), and ensuring the resolved path stays inside MEDIA_ROOT.
+    """
+    tx = get_object_or_404(Transaction.objects.select_related('from_account'), pk=pk)
+    if not request.user.is_superuser:
+        owns_account = tx.from_account and tx.from_account.owner_id == request.user.pk
+        owns_tx = tx.user_id == request.user.pk
+        if not (owns_account or owns_tx):
+            return HttpResponseForbidden("You do not have permission to access this voucher.")
+
+    if not tx.voucher or not tx.voucher.name:
+        raise Http404("Voucher not found.")
+
+    media_root = os.path.realpath(settings.MEDIA_ROOT)
+    file_path = os.path.realpath(tx.voucher.path)
+    if not file_path.startswith(media_root + os.sep) or not os.path.isfile(file_path):
+        raise Http404("Voucher file not found.")
+
+    response = FileResponse(open(file_path, 'rb'), as_attachment=request.GET.get('download') == '1')
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
 # SUPERUSER USER MANAGEMENT VIEWS
-from django.contrib.auth.mixins import UserPassesTestMixin
-from django.contrib.auth import update_session_auth_hash
-
-
-class SuperuserRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
-    """Restricts access strictly to authenticated superusers (HTTP 403 otherwise)."""
-    def test_func(self):
-        return bool(self.request.user and self.request.user.is_superuser)
 
 
 class AdminUserListView(SuperuserRequiredMixin, View):

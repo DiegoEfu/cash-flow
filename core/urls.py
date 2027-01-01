@@ -69,6 +69,7 @@ urlpatterns = [
     # TRANSACTIONS VIEWS
     path('transactions/general/', GeneralTransactionListView.as_view(), name="general_transactions_list"),
     path('transactions/detail/<str:pk>/', transaction_detail, name="transaction_detail"),
+    path('transactions/voucher/<str:pk>/', serve_transaction_voucher, name="transaction_voucher"),
     path('transactions/<str:pk>/', TransactionListView.as_view(), name="transactions_list"),
     path('transactions/create/<str:pk>/', TransactionCreation.as_view(), name="transaction_creation"),
     path('transactions/update/<str:pk>/', TransactionUpdate.as_view(), name="transaction_update"),

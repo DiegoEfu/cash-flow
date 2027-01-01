@@ -113,14 +113,14 @@
                     <svg class="w-4 h-4 text-warning" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
                     Voucher
                 </span>
-                <a href="{{transaction.voucher.url}}" target="_blank" class="btn btn-xs btn-outline border-white/10 rounded-xl text-primary hover:bg-primary/10 gap-1">
+                <a href="{% url 'transaction_voucher' pk=transaction.pk %}" target="_blank" class="btn btn-xs btn-outline border-white/10 rounded-xl text-primary hover:bg-primary/10 gap-1">
                     Open file
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                 </a>
             </div>
-            {% if transaction.voucher.url|lower|slice:"-4:" == ".jpg" or transaction.voucher.url|lower|slice:"-4:" == ".png" or transaction.voucher.url|lower|slice:"-5:" == ".jpeg" %}
+            {% if transaction.voucher.name|lower|slice:"-4:" == ".jpg" or transaction.voucher.name|lower|slice:"-4:" == ".png" or transaction.voucher.name|lower|slice:"-5:" == ".jpeg" %}
             <div class="mt-2 rounded-xl overflow-hidden max-h-48 border border-white/10 bg-black/40 flex items-center justify-center p-2">
-                <img src="{{transaction.voucher.url}}" alt="Voucher" class="max-h-44 object-contain rounded-lg shadow-md">
+                <img src="{% url 'transaction_voucher' pk=transaction.pk %}" alt="Voucher" class="max-h-44 object-contain rounded-lg shadow-md">
             </div>
             {% endif %}
         </div>

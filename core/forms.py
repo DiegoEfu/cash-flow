@@ -67,7 +67,7 @@ class UserForm(forms.ModelForm):
 
     class Meta:
         model = get_user_model()
-        exclude = ('id', 'username', 'date_joined')
+        fields = ('first_name', 'last_name', 'email', 'password')
 
 class AccountForm(forms.ModelForm):
     """
