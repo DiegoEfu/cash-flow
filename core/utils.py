@@ -8,7 +8,7 @@ exchange rate of a currency.
 """
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Sum
 from core.models import Currency, ExchangeRate, TagHistory, Tag
 from bs4 import BeautifulSoup
 import decimal
@@ -19,18 +19,63 @@ import urllib3
 def get_current_exchange_rates():
     """
     Summary:
-        Fetches the current active exchange rates from the database.
+        Fetches the current active exchange rates from the database (one deterministic row per pair).
 
     Returns:
-        QuerySet: A queryset of active exchange rates with related currencies.
+        list of dict: Active exchange rates with 'exchange_rate', 'currency1', and 'currency2'.
     """
-    
-    today = datetime.date.today()
-    ers = ExchangeRate.objects.filter(date__gte=today)
+    ers = ExchangeRate.objects.filter(active=True).order_by('currency1', 'currency2', '-date', '-id').values(
+        'exchange_rate', 'currency1', 'currency2'
+    )
     if not ers.exists():
-        ers = ExchangeRate.objects.filter(active=True)
-    
-    return ers.select_related('currency1', 'currency2').values('exchange_rate', 'currency1', 'currency2')
+        latest = ExchangeRate.objects.order_by('-date').values_list('date', flat=True).first()
+        if not latest:
+            return []
+        ers = ExchangeRate.objects.filter(date=latest).order_by('currency1', 'currency2', '-date', '-id').values(
+            'exchange_rate', 'currency1', 'currency2'
+        )
+
+    unique = {}
+    for rate in ers:
+        key = (rate['currency1'], rate['currency2'])
+        if key not in unique:
+            unique[key] = rate
+    return list(unique.values())
+
+def get_exchange_rates_as_of(as_of_date):
+    """
+    Summary:
+        Returns the latest exchange rate for each currency pair on or before `as_of_date`.
+        If no rate exists on or before `as_of_date` for a pair, falls back to the earliest rate after `as_of_date`.
+
+    Returns:
+        list of dict: Exchange rates with 'exchange_rate', 'currency1', and 'currency2'.
+    """
+    if isinstance(as_of_date, datetime.datetime):
+        as_of_date = as_of_date.date()
+
+    unique = {}
+    ers_lte = ExchangeRate.objects.filter(date__lte=as_of_date).order_by(
+        'currency1', 'currency2', '-date', '-active', '-id'
+    ).values('exchange_rate', 'currency1', 'currency2')
+    for rate in ers_lte:
+        key = (rate['currency1'], rate['currency2'])
+        if key not in unique:
+            unique[key] = rate
+
+    ers_gte = ExchangeRate.objects.filter(date__gt=as_of_date).order_by(
+        'currency1', 'currency2', 'date', '-active', '-id'
+    ).values('exchange_rate', 'currency1', 'currency2')
+    for rate in ers_gte:
+        key = (rate['currency1'], rate['currency2'])
+        if key not in unique:
+            unique[key] = rate
+
+    return list(unique.values())
+
+def convert_unrounded(amount, exchange_rate):
+    """Converts an amount by dividing by exchange_rate without intermediate rounding."""
+    return decimal.Decimal(amount) / decimal.Decimal(exchange_rate)
 
 def convert(amount, exchange_rate):
     """
@@ -38,85 +83,85 @@ def convert(amount, exchange_rate):
         Function that converts a given amount from one currency to another according to a given exchange rate.
         
     Parameters:
-        amount (float): The amount to be converted.
-        exchange_rate (float): The exchange rate to be used for the conversion.
+        amount (Decimal or float): The amount to be converted.
+        exchange_rate (Decimal or float): The exchange rate to be used for the conversion.
         
     Returns:
-        float: The converted amount.
+        Decimal: The converted amount rounded to 2 decimal places.
     """
-    
-    return round(decimal.Decimal(amount) / decimal.Decimal(exchange_rate), 2)
+    return round(convert_unrounded(amount, exchange_rate), 2)
 
-def convert_all(amounts, main_currency_pk, exchange_rates = None):
+def _resolve_rate(from_currency_pk, to_currency_pk, exchange_rates):
+    """
+    Finds the divisor rate to convert from `from_currency_pk` to `to_currency_pk`
+    (i.e., converted = amount / rate).
+    """
+    rate = next(
+        (r['exchange_rate'] for r in exchange_rates
+         if r['currency1'] == from_currency_pk and r['currency2'] == to_currency_pk),
+        None
+    )
+    if rate is not None and rate != 0:
+        return decimal.Decimal(rate)
+
+    inverse = next(
+        (r['exchange_rate'] for r in exchange_rates
+         if r['currency1'] == to_currency_pk and r['currency2'] == from_currency_pk),
+        None
+    )
+    if inverse is not None and inverse != 0:
+        return decimal.Decimal(1) / decimal.Decimal(inverse)
+
+    return decimal.Decimal(1)
+
+def convert_all(amounts, main_currency_pk, exchange_rates=None):
     """
     Summary:
-        Converts a list of amounts from their respective currencies to a main currency using provided or default exchange rates.
-
-    Parameters:
-        amounts (list of dict): A list of dictionaries where each dictionary contains 'total' and 'currency' keys.
-        main_currency_pk (int): The primary key of the main currency to which all amounts will be converted.
-        exchange_rates (queryset, optional): A queryset of exchange rates with 'exchange_rate', 'currency1', and 'currency2' fields. Defaults to None, in which case active exchange rates are fetched from the database.
-
-    Returns:
-        list of dict: A list of dictionaries with amounts converted to the main currency, each dictionary containing 'total' after conversion.
+        Converts a list of amounts from their respective currencies to a main currency
+        using provided or active exchange rates, summing unrounded values and rounding once at the end.
     """
+    acc = decimal.Decimal('0')
 
-    acc = 0
-
-    if(not exchange_rates):    
+    if exchange_rates is None:
         exchange_rates = get_current_exchange_rates()
-                   
+    else:
+        exchange_rates = list(exchange_rates)
+
     for amount in amounts:
+        total = decimal.Decimal(amount['total'] or 0)
+        if total == 0:
+            continue
         if amount['currency'] != main_currency_pk:
-            exchange_rate = next((rate['exchange_rate'] for rate in exchange_rates if \
-                                  rate['currency1'] == amount['currency'] and rate['currency2'] == main_currency_pk
-                                ), None)
-            
-            if not exchange_rate:
-                exchange_rate = 1/next((rate['exchange_rate'] for rate in exchange_rates if \
-                                      rate['currency1'] == main_currency_pk and rate['currency2'] == amount['currency']
-                                    ), 1)
-
-            acc += convert(amount['total'], exchange_rate)
+            exchange_rate = _resolve_rate(amount['currency'], main_currency_pk, exchange_rates)
+            acc += convert_unrounded(total, exchange_rate)
         else:
-            acc += amount['total']
-    
-    return acc
+            acc += total
 
-def convert_each(amounts, main_currency_pk, exchange_rates = None):
+    return round(acc, 2)
+
+def convert_each(amounts, main_currency_pk, exchange_rates=None):
     """
     Summary:
-        Converts a list of amounts from their respective currencies to a main currency using provided or default exchange rates.
-        
-    Parameters:
-        amounts (list of dict): A list of dictionaries where each dictionary contains 'total' and 'currency' keys.
-        main_currency_pk (int): The primary key of the main currency to which all amounts will be converted.
-        exchange_rates (queryset, optional): A queryset of exchange rates with 'exchange_rate', 'currency1', and 'currency2' fields. Defaults to None, in which case active exchange rates are fetched from the database.
-
-    Returns:
-        list of dict: A list of dictionaries with amounts converted to the main currency, each dictionary containing 'total' after conversion.
+        Converts each item in a list of amounts from its respective currency to main_currency_pk
+        using provided or active exchange rates.
     """
-    
-    if(not exchange_rates):    
-        exchange_rates = ExchangeRate.objects.filter(active=True) \
-            .select_related('currency1', 'currency2').values('exchange_rate', 'currency1', 'currency2')
-    
+    if exchange_rates is None:
+        exchange_rates = get_current_exchange_rates()
+    else:
+        exchange_rates = list(exchange_rates)
+
     new_amounts = []
     for amount in amounts:
-        new_amounts.append(amount)
-        if amount['currency'] != main_currency_pk:
-            exchange_rate = next((rate['exchange_rate'] for rate in exchange_rates if \
-                                  rate['currency1'] == amount['currency'] and rate['currency2'] == main_currency_pk
-                                ), None)
-
-            if not exchange_rate:
-                exchange_rate = 1/next((rate['exchange_rate'] for rate in exchange_rates if \
-                                      rate['currency1'] == main_currency_pk and rate['currency2'] == amount['currency']
-                                    ), None)
-            
-            new_amounts[-1]['total'] = convert(amount['total'], exchange_rate)
-        
-        del(new_amounts[-1]['currency'])
+        item = dict(amount)
+        total = decimal.Decimal(item['total'] or 0)
+        currency_pk = item['currency']
+        if currency_pk != main_currency_pk and total != 0:
+            exchange_rate = _resolve_rate(currency_pk, main_currency_pk, exchange_rates)
+            item['total'] = convert(total, exchange_rate)
+        else:
+            item['total'] = round(total, 2)
+        del item['currency']
+        new_amounts.append(item)
 
     return new_amounts
 
@@ -176,28 +221,30 @@ def calculate_percentage(current, comparison):
 def find_transaction_fitting_exchange_rate(currency1, currency2, date):
     """
     Summary:
-        Finds the exchange rate with the latest date that is earlier than or equal to the given date for a given currency pair.
-        
-    Parameters:
-        currency1 (Currency): The first currency of the currency pair.
-        currency2 (Currency): The second currency of the currency pair.
-        date (datetime.date): The date to compare with the dates of the exchange rates.
-        
-    Returns:
-        ExchangeRate or None: The exchange rate with the latest date that is earlier than or equal to the given date for the given currency pair, or None if no such exchange rate exists or if the two currencies are the same.
+        Finds the exchange rate with the latest date that is earlier than or equal to the given date
+        for a given currency pair. Falls back to the earliest rate after the given date if none exist earlier.
     """
-    if not currency1 or not currency2 or currency1.pk == currency2.pk:
+    if not currency1 or not currency2:
+        return None
+    c1_pk = currency1.pk if hasattr(currency1, 'pk') else currency1
+    c2_pk = currency2.pk if hasattr(currency2, 'pk') else currency2
+    if c1_pk == c2_pk:
         return None
 
-    try:
-        return ExchangeRate.objects.filter(
-            currency1=currency1, currency2=currency2,
-            date__lte=date
-        ).latest('date')
-    except ExchangeRate.DoesNotExist:
-        return ExchangeRate.objects.filter(
-            currency1=currency1, currency2=currency2
-        ).order_by('-date').first()
+    if isinstance(date, datetime.datetime):
+        date = date.date()
+
+    rate = ExchangeRate.objects.filter(
+        currency1_id=c1_pk, currency2_id=c2_pk,
+        date__lte=date
+    ).order_by('-date', '-active', '-id').first()
+    if rate:
+        return rate
+
+    return ExchangeRate.objects.filter(
+        currency1_id=c1_pk, currency2_id=c2_pk,
+        date__gt=date
+    ).order_by('date', '-active', '-id').first()
 
 def scrape_bcv_rates():
     """
@@ -384,59 +431,60 @@ def get_new_exchange_rate():
 def convert_all_transactions_amounts_to_main_currency_precisely(transactions, main_currency):
     """
     Summary:
-        Converts the amounts of all given transactions to the given main currency.
-
-    Parameters:
-        transactions (list of dicts): The transactions to convert. Each transaction must have the keys 'from_account__currency', 'amount', 'exchange_rate'.
-        main_currency (Currency): The currency to convert the amounts to.
-
-    Returns:
-        list of dicts: The transactions with their amounts converted to the main currency. The 'amount' key of each transaction is updated with the converted amount.
+        Converts the amounts of all given transactions to the given main currency using each
+        transaction's historical exchange rate (falling back to the closest rate on or before the
+        transaction date, then the earliest rate after the date).
+        Does not mutate caller dicts; sums unrounded Decimal values and rounds once at the end.
     """
-    exchange_rates = ExchangeRate.objects.filter(
-        id__in = [transaction['exchange_rate'] for transaction in transactions],
-    ).select_related('currency1', 'currency2').values('id', 'exchange_rate', 'currency1', 'currency2')
+    transactions = list(transactions)
+    if not transactions:
+        return decimal.Decimal('0.00')
 
-    total = 0
-    for transaction in transactions:
-        exchange_rate = 1.0
-        if transaction['from_account__currency'] != main_currency:
-            exchange_rate = next((rate['exchange_rate'] for rate in exchange_rates if rate['id'] == transaction['exchange_rate']), None)
-            if not exchange_rate: # If no exchange rate is found, we try to find the exchange rate in the opposite direction
-                exchange_rate_obj = ExchangeRate.objects.filter(
-                    currency1__pk=main_currency, 
-                    currency2__pk=transaction['from_account__currency'],
-                    date__lte=transaction['date'].date() if type(transaction['date']) == datetime.datetime else transaction['date'],
-                ).first()
-                if exchange_rate_obj:
-                    exchange_rate = exchange_rate_obj.exchange_rate
-                else:
-                    exchange_rate_obj = ExchangeRate.objects.filter(
-                        currency1__pk=main_currency, 
-                        currency2__pk=transaction['from_account__currency'],
-                        date__gte=transaction['date'].date() if type(transaction['date']) == datetime.datetime else transaction['date'],
-                    ).first()
-                    exchange_rate = (exchange_rate_obj.exchange_rate) if exchange_rate_obj else None
-                
-                exchange_rate = 1/exchange_rate if exchange_rate else None
+    main_currency_pk = main_currency.pk if hasattr(main_currency, 'pk') else main_currency
 
-            if not exchange_rate: # If no exchange rate is found, we try to find the exchange rate in the opposite direction
-                exchange_rate_obj = ExchangeRate.objects.filter(
-                    currency1__pk=transaction['from_account__currency'], 
-                    currency2__pk=main_currency,
-                    date__lte=transaction['date'].date() if type(transaction['date']) == datetime.datetime else transaction['date'],
-                ).first()
-                exchange_rate = exchange_rate_obj.exchange_rate if exchange_rate_obj else ExchangeRate.objects.filter(
-                    currency1__pk=transaction['from_account__currency'], 
-                    currency2__pk=main_currency,
-                    date__gte=transaction['date'].date() if type(transaction['date']) == datetime.datetime else transaction['date'],
-                ).first().exchange_rate
+    er_ids = [tx['exchange_rate'] for tx in transactions if tx.get('exchange_rate')]
+    exchange_rates_by_id = {
+        rate['id']: rate
+        for rate in ExchangeRate.objects.filter(id__in=er_ids).values('id', 'exchange_rate', 'currency1', 'currency2')
+    } if er_ids else {}
 
-            transaction['amount'] = round(transaction['amount'] / exchange_rate, 2)
-        
-        total += transaction['amount']
-    
-    return total
+    total = decimal.Decimal('0')
+    for tx in transactions:
+        tx_amount = decimal.Decimal(tx['amount'] or 0)
+        if tx_amount == 0:
+            continue
+
+        tx_currency = tx.get('from_account__currency')
+        if not tx_currency or tx_currency == main_currency_pk:
+            total += tx_amount
+            continue
+
+        tx_date = tx['date'].date() if isinstance(tx['date'], datetime.datetime) else tx['date']
+        exchange_rate = None
+
+        er_id = tx.get('exchange_rate')
+        if er_id and er_id in exchange_rates_by_id:
+            rate_row = exchange_rates_by_id[er_id]
+            if rate_row['currency1'] == tx_currency and rate_row['currency2'] == main_currency_pk:
+                exchange_rate = decimal.Decimal(rate_row['exchange_rate'])
+            elif rate_row['currency1'] == main_currency_pk and rate_row['currency2'] == tx_currency and rate_row['exchange_rate']:
+                exchange_rate = decimal.Decimal(1) / decimal.Decimal(rate_row['exchange_rate'])
+
+        if not exchange_rate:
+            direct = find_transaction_fitting_exchange_rate(tx_currency, main_currency_pk, tx_date)
+            if direct and direct.exchange_rate:
+                exchange_rate = decimal.Decimal(direct.exchange_rate)
+            else:
+                inverse = find_transaction_fitting_exchange_rate(main_currency_pk, tx_currency, tx_date)
+                if inverse and inverse.exchange_rate:
+                    exchange_rate = decimal.Decimal(1) / decimal.Decimal(inverse.exchange_rate)
+
+        if exchange_rate and exchange_rate != 0:
+            total += convert_unrounded(tx_amount, exchange_rate)
+        else:
+            total += tx_amount
+
+    return round(total, 2)
 
 def figures_size(amount):
     """
@@ -498,8 +546,9 @@ def update_tag_history(tag, year=None, month=None):
 
     if is_current:
         total_assigned = convert_all(
-            tag.money_tags.all().annotate(currency=F('account__currency'), total=F('amount')).values('total', 'currency'),
-            tag.user.main_currency.pk,
+            tag.money_tags.filter(account__visible=True).values(currency=F('account__currency')).annotate(total=Sum('amount')),
+            tag.user.main_currency.currency.pk,
+            exchange_rates=get_current_exchange_rates(),
         )
         tag_history.amount = total_assigned
 
@@ -508,8 +557,9 @@ def update_tag_history(tag, year=None, month=None):
         date__month=month,
         transaction_type='-',
         hold=False,
-        internal=False
-    )
+        internal=False,
+        opening=False,
+    ).exclude(from_account__visible=False)
     if spent_txs.exists():
         total_spent = convert_all_transactions_amounts_to_main_currency_precisely(
             spent_txs.values(

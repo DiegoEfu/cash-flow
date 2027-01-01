@@ -26,9 +26,10 @@ from django.contrib import messages
 from django.views.generic import View
 from django.forms.models import model_to_dict
 
-from .utils import get_current_exchange_rates, update_tag_history, find_transaction_fitting_exchange_rate, convert_all, convert_each, convert_all_transactions_amounts_to_main_currency_precisely, calculate_percentage, get_new_exchange_rate, scrape_bcv_rates
+from .utils import get_current_exchange_rates, get_exchange_rates_as_of, update_tag_history, find_transaction_fitting_exchange_rate, convert_all, convert_each, convert_all_transactions_amounts_to_main_currency_precisely, calculate_percentage, get_new_exchange_rate, scrape_bcv_rates
 
 from decimal import Decimal
+import calendar
 import datetime
 
 from .forms import *
@@ -74,48 +75,60 @@ class WelcomeView(View):
         """
         if request.user.is_authenticated:
             exchange_rates = get_current_exchange_rates()
-             
-            amounts_balance = Account.objects.filter(owner=request.user, visible=True).annotate(total=Sum('current_balance')).values('currency', 'total', 'current_balance')
+            today = datetime.date.today()
+
+            amounts_balance = Account.objects.filter(
+                owner=request.user, visible=True
+            ).values('currency').annotate(total=Sum('current_balance'))
 
             main_currency_pk = request.user.main_currency.currency.pk
-            
-            amounts = Transaction.objects.select_related('from_account__currency').filter(
-                Q(from_account__owner=request.user) | Q(user=request.user),
-                hold=False, internal=False, date__month=datetime.date.today().month, date__year=datetime.date.today().year
-            ).exclude(from_account__visible=False).values('from_account', 'transaction_type', 'opening'
-            ).annotate(total=Sum('amount'), currency=F('from_account__currency')
-            ).values('total', 'exchange_rate', 'amount', 'currency', 'transaction_type', 'opening', 'date', from_account__currency=Case(
-                When(from_account__currency__isnull=False, then=F('from_account__currency')),
-                When(from_account__currency__isnull=True, then=Value(main_currency_pk)),
-            ))
-            amounts_income = [transaction for transaction in amounts if transaction['transaction_type'] == '+' and not transaction['opening']]
-            amounts_expense = [transaction for transaction in amounts if transaction['transaction_type'] == '-']
 
-            total_balance = convert_all(amounts_balance, main_currency_pk)
+            amounts = list(Transaction.objects.select_related('from_account__currency').filter(
+                Q(from_account__owner=request.user) | Q(user=request.user),
+                hold=False, internal=False, date__month=today.month, date__year=today.year
+            ).exclude(from_account__visible=False).values(
+                'exchange_rate', 'amount', 'transaction_type', 'opening', 'date',
+                from_account__currency=Case(
+                    When(from_account__currency__isnull=False, then=F('from_account__currency')),
+                    When(from_account__currency__isnull=True, then=Value(main_currency_pk)),
+                )
+            ))
+            amounts_income = [t for t in amounts if t['transaction_type'] == '+' and not t['opening']]
+            amounts_expense = [t for t in amounts if t['transaction_type'] == '-' and not t['opening']]
+
+            total_balance = convert_all(amounts_balance, main_currency_pk, exchange_rates)
             total_income = convert_all_transactions_amounts_to_main_currency_precisely(amounts_income, main_currency_pk)
             total_expense = convert_all_transactions_amounts_to_main_currency_precisely(amounts_expense, main_currency_pk)
 
-            previous_month = datetime.date.today().month - 1 if datetime.date.today().month > 1 else 12
-            year = datetime.date.today().year if previous_month != 12 else datetime.date.today().year - 1
+            previous_month = today.month - 1 if today.month > 1 else 12
+            year = today.year if previous_month != 12 else today.year - 1
+            prev_month_end = datetime.date(year, previous_month, calendar.monthrange(year, previous_month)[1])
+            prev_exchange_rates = get_exchange_rates_as_of(prev_month_end)
 
-            balances_last_month = HistoricBalance.objects.filter(account__owner=request.user, month=previous_month, year=year)
+            balances_last_month = HistoricBalance.objects.filter(
+                account__owner=request.user, account__visible=True, month=previous_month, year=year
+            )
             if balances_last_month.exists():
-                balances_last_month = balances_last_month.annotate(total=F('balance'), currency=F('account__currency')).values('total', 'currency')
-                balance_last_month = convert_all(balances_last_month, main_currency_pk, exchange_rates)
+                balances_last_month = balances_last_month.values(currency=F('account__currency')).annotate(total=Sum('balance'))
+                balance_last_month = convert_all(balances_last_month, main_currency_pk, prev_exchange_rates)
             else:
-                balance_last_month = 0
-            
-            transactions = Transaction.objects.select_related('from_account__currency').filter(Q(from_account__owner=request.user) | Q(user=request.user), hold=False, date__year=year, date__month=previous_month, internal=False) \
-                .annotate(total=Sum('amount'), currency=F('from_account__currency')) \
-                .values('total', 'exchange_rate', 'amount', 'currency', 'transaction_type', 'opening', 'date', from_account__currency=Case(
-                When(from_account__currency__isnull=False, then=F('from_account__currency')),
-                When(from_account__currency__isnull=True, then=Value(main_currency_pk)),
+                balance_last_month = Decimal('0.00')
+
+            transactions = list(Transaction.objects.select_related('from_account__currency').filter(
+                Q(from_account__owner=request.user) | Q(user=request.user),
+                hold=False, date__year=year, date__month=previous_month, internal=False
+            ).exclude(from_account__visible=False).values(
+                'exchange_rate', 'amount', 'transaction_type', 'opening', 'date',
+                from_account__currency=Case(
+                    When(from_account__currency__isnull=False, then=F('from_account__currency')),
+                    When(from_account__currency__isnull=True, then=Value(main_currency_pk)),
+                )
             ))
-            
-            incomes_last_month = [transaction for transaction in transactions if transaction['transaction_type'] == '+' and not transaction['opening']]
+
+            incomes_last_month = [t for t in transactions if t['transaction_type'] == '+' and not t['opening']]
             income_last_month = convert_all_transactions_amounts_to_main_currency_precisely(incomes_last_month, main_currency_pk)
 
-            expenses_last_month = [transaction for transaction in transactions if transaction['transaction_type'] == '-']
+            expenses_last_month = [t for t in transactions if t['transaction_type'] == '-' and not t['opening']]
             expense_last_month = convert_all_transactions_amounts_to_main_currency_precisely(expenses_last_month, main_currency_pk)
 
             percentage_balance = calculate_percentage(total_balance, balance_last_month)
@@ -487,59 +500,66 @@ class AccountListView(GeneralListView):
         current_year = self.get_current_year()
         return current_year if current_month != 1 else current_year - 1
     
-    def aggregate_currency(self, account, transaction_type, current_year=datetime.date.today().year, current_month=datetime.date.today().month):
+    def aggregate_currency(self, account, transaction_type, current_year=None, current_month=None):
         """
         Summary:
-        Aggregates the total transaction amounts for a specific month and year.
-
-        Parameters:
-        account (Account): The account for which to retrieve the transaction amounts.
-        transaction_type (str): The transaction type to filter by, either '+' for incoming or '-' for outgoing.
-        current_year (int): The year for which to retrieve the transactions. Defaults to the current year.
-        current_month (int): The month for which to retrieve the transactions. Defaults to the current month.
-
-        Returns:
-        float: The total transaction amount for the given account, month and year.
+        Aggregates the total external, effective (non-hold, non-internal, non-opening)
+        transaction amounts for a specific month and year.
         """
+        today = datetime.date.today()
+        current_year = current_year or today.year
+        current_month = current_month or today.month
         return account.transaction_from_account.filter(
-            date__year=current_year, date__month=current_month, transaction_type=transaction_type
-        ).aggregate(total=Sum('amount'))['total'] or 0
+            date__year=current_year, date__month=current_month,
+            transaction_type=transaction_type,
+            hold=False, internal=False, opening=False
+        ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+
+    def aggregate_main_currency(self, account, transaction_type, current_year=None, current_month=None):
+        """
+        Aggregates monthly external effective transactions for an account converted using
+        each transaction's historical exchange rate.
+        """
+        today = datetime.date.today()
+        current_year = current_year or today.year
+        current_month = current_month or today.month
+        txs = account.transaction_from_account.filter(
+            date__year=current_year, date__month=current_month,
+            transaction_type=transaction_type,
+            hold=False, internal=False, opening=False
+        ).values('amount', 'from_account__currency', 'date', 'exchange_rate')
+        return convert_all_transactions_amounts_to_main_currency_precisely(
+            txs, self.request.user.main_currency.currency.pk
+        )
     
     def get_object_list(self, object_list, exchange_rates):
         """
         Aggregates the total income, expenses, assigned and start balance for all accounts in the given object_list.
-
-        Parameters:
-        object_list (list): A list of Account objects.
-        exchange_rates (list): A list of ExchangeRate objects containing the exchange rates for the current month.
-
-        Returns:
-        list: A list of dictionaries, each containing the total income, expenses, assigned and start balance for an account in the given object_list.
+        Current balances use active exchange rates; monthly flows use each transaction's historical rate;
+        previous month start balances use exchange rates as of the end of the previous month.
         """
         result = []
+        main_currency_pk = self.request.user.main_currency.currency.pk
+        previous_month = self.get_previous_month()
+        year = self.get_previous_year()
+        prev_month_end = datetime.date(year, previous_month, calendar.monthrange(year, previous_month)[1])
+        prev_exchange_rates = get_exchange_rates_as_of(prev_month_end)
+
         for account in object_list:
             monthly_income_total = self.aggregate_currency(account, '+')
             monthly_expense_total = self.aggregate_currency(account, '-')
-            assigned_total = account.accounts_money_tags.aggregate(total=Sum('amount'))['total'] or 0
+            assigned_total = account.accounts_money_tags.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
             current_balance_total = account.current_balance
-            previous_month = self.get_previous_month()
-            year = self.get_previous_year()
          
-            monthly_income = convert_all(
-                [{'total': monthly_income_total, 'currency': account.currency.pk}],
-                self.request.user.main_currency.currency.pk, exchange_rates
-            )
-            monthly_expense = convert_all(
-                [{'total': monthly_expense_total, 'currency': account.currency.pk}],
-                self.request.user.main_currency.currency.pk, exchange_rates
-            )
+            monthly_income = self.aggregate_main_currency(account, '+')
+            monthly_expense = self.aggregate_main_currency(account, '-')
             assigned = convert_all(
                 [{'total': assigned_total, 'currency': account.currency.pk}],
-                self.request.user.main_currency.currency.pk, exchange_rates
+                main_currency_pk, exchange_rates
             )
             mc_bal = convert_all(
                 [{'total': current_balance_total, 'currency': account.currency.pk}],
-                self.request.user.main_currency.currency.pk, exchange_rates
+                main_currency_pk, exchange_rates
             )
             not_assigned = {
                 'account_currency': current_balance_total - assigned_total,
@@ -548,12 +568,12 @@ class AccountListView(GeneralListView):
             
             try:
                 start_balance_ac = account.account_historic_balance.get(year=year, month=previous_month).balance
-            except Exception as e:
-                start_balance_ac = account.transaction_from_account.get(opening=True).amount if account.transaction_from_account.filter(opening=True).exists() else 0
+            except Exception:
+                start_balance_ac = account.transaction_from_account.filter(opening=True).first().amount if account.transaction_from_account.filter(opening=True).exists() else Decimal('0.00')
             
             start_balance_mc = convert_all(
                 [{'total': start_balance_ac, 'currency': account.currency.pk}],
-                self.request.user.main_currency.currency.pk, exchange_rates
+                main_currency_pk, prev_exchange_rates
             )
 
             result.append({
@@ -947,35 +967,37 @@ class TransactionListView(GeneralListView):
         context['account'] = account
         context['mc_account_balance'] = convert_all([{'total': account.current_balance, 'currency': account.currency.pk}], main_pk, exchange_rates)
         context['object_list'] = [{
-                'mc_amount': convert_each([{
-                'total': transaction.amount, 
-                'currency': transaction.from_account.currency.pk if transaction.from_account else main_pk
-            }], main_pk, [model_to_dict(transaction.exchange_rate)])[0]['total'] if transaction.exchange_rate and transaction.from_account else convert_all([{
-                'total': transaction.amount, 
-                'currency': transaction.from_account.currency.pk if transaction.from_account else main_pk
-            }], main_pk, exchange_rates), 
-                'fixed_pk': str(transaction.pk).replace('-', ''),
-                'transaction': transaction,
-            } for transaction in context['object_list']]
+                'mc_amount': convert_all_transactions_amounts_to_main_currency_precisely([{
+                    'amount': tx.amount,
+                    'from_account__currency': tx.from_account.currency.pk if tx.from_account else main_pk,
+                    'date': tx.date,
+                    'exchange_rate': tx.exchange_rate.pk if tx.exchange_rate else None,
+                }], main_pk),
+                'fixed_pk': str(tx.pk).replace('-', ''),
+                'transaction': tx,
+            } for tx in context['object_list']]
         
         previous_month = datetime.datetime.now().month - 1 if datetime.datetime.now().month > 1 else 12
         year = datetime.datetime.now().year if previous_month != 12 else datetime.datetime.now().year - 1
+        prev_month_end = datetime.date(year, previous_month, calendar.monthrange(year, previous_month)[1])
+        prev_exchange_rates = get_exchange_rates_as_of(prev_month_end)
+
         previous_balance = HistoricBalance.objects.filter(account=account, month=previous_month, year=year).values('balance').first()
         if previous_balance is None:
-            previous_balance = 0
+            previous_balance = Decimal('0.00')
         else:
             previous_balance = previous_balance['balance']
 
         context['previous_balance'] = previous_balance
-        context['previous_balance_mc'] = convert_all([{'total': previous_balance, 'currency': account.currency.pk}], main_pk, exchange_rates)
+        context['previous_balance_mc'] = convert_all([{'total': previous_balance, 'currency': account.currency.pk}], main_pk, prev_exchange_rates)
         
-        assigned_total = account.accounts_money_tags.aggregate(total=Sum('amount'))['total'] or 0
+        assigned_total = account.accounts_money_tags.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
         context['assigned'] = assigned_total
         context['assigned_mc'] = convert_all([{'total': assigned_total, 'currency': account.currency.pk}], main_pk, exchange_rates)
         
         not_assigned_total = account.current_balance - assigned_total
         context['not_assigned'] = not_assigned_total
-        context['not_assigned_mc'] = convert_all([{'total': not_assigned_total, 'currency': account.currency.pk}], main_pk, exchange_rates)
+        context['not_assigned_mc'] = context['mc_account_balance'] - context['assigned_mc']
         context['years'] = list(range(account.opening_time.year, datetime.datetime.now().year + 1))
         self.update_tags(account)
 
@@ -1532,7 +1554,9 @@ class GeneralTransactionListView(GeneralListView):
         """
         context = super().get_context_data(**kwargs)
 
-        amounts_balance = Account.objects.filter(owner=self.request.user, visible=True).annotate(total=Sum('current_balance')).values('currency','total')
+        amounts_balance = Account.objects.filter(
+            owner=self.request.user, visible=True
+        ).values('currency').annotate(total=Sum('current_balance'))
         main_currency = self.request.user.main_currency.currency
         
         if not self.request.GET.get('date_from'):
@@ -1547,20 +1571,31 @@ class GeneralTransactionListView(GeneralListView):
 
         exchange_rates = get_current_exchange_rates()
         context['object_list'] = [{
-            'mc_amount': convert_each([{
-                'total': transaction.amount, 
-                'currency': transaction.from_account.currency.pk if transaction.from_account else transaction.user.main_currency.currency.pk
-            }], main_currency.pk, [model_to_dict(transaction.exchange_rate)])[0]['total'] if transaction.exchange_rate and transaction.from_account else convert_all([{
-                'total': transaction.amount, 
-                'currency': transaction.from_account.currency.pk if transaction.from_account else transaction.user.main_currency.currency.pk
-            }], main_currency.pk, exchange_rates), 
-            'transaction': transaction} for transaction in context['object_list']]
-        context['current_balance']  = round(convert_all(amounts_balance, main_currency.pk), 2)
+            'mc_amount': convert_all_transactions_amounts_to_main_currency_precisely([{
+                'amount': tx.amount,
+                'from_account__currency': tx.from_account.currency.pk if tx.from_account else main_currency.pk,
+                'date': tx.date,
+                'exchange_rate': tx.exchange_rate.pk if tx.exchange_rate else None,
+            }], main_currency.pk),
+            'transaction': tx} for tx in context['object_list']]
+        context['current_balance'] = convert_all(amounts_balance, main_currency.pk, exchange_rates)
         
         qs = self.get_queryset().qs
-        context['total_in'] = round(convert_all_transactions_amounts_to_main_currency_precisely([{'amount': transaction.amount, 'exchange_rate': transaction.exchange_rate.pk if transaction.exchange_rate else None,  'from_account__currency': transaction.from_account.currency.pk if transaction.from_account else main_currency.pk, 'date': transaction.date} for transaction in qs.filter(transaction_type='+', hold=False)], main_currency.pk), 2)
-        context['total_out'] = round(convert_all_transactions_amounts_to_main_currency_precisely([{'amount': transaction.amount, 'exchange_rate': transaction.exchange_rate.pk if transaction.exchange_rate else None, 'from_account__currency': transaction.from_account.currency.pk if transaction.from_account else main_currency.pk, 'date': transaction.date} for transaction in qs.filter(transaction_type='-', hold=False)], main_currency.pk), 2)
-        context['total_hold'] = round(convert_all_transactions_amounts_to_main_currency_precisely([{'amount': transaction.amount, 'exchange_rate': transaction.exchange_rate.pk if transaction.exchange_rate else None, 'from_account__currency': transaction.from_account.currency.pk if transaction.from_account else main_currency.pk, 'date': transaction.date} for transaction in qs.filter(hold=True, transaction_type='+')], main_currency.pk), 2)
+        context['total_in'] = convert_all_transactions_amounts_to_main_currency_precisely([
+            {'amount': tx.amount, 'exchange_rate': tx.exchange_rate.pk if tx.exchange_rate else None,
+             'from_account__currency': tx.from_account.currency.pk if tx.from_account else main_currency.pk, 'date': tx.date}
+            for tx in qs.filter(transaction_type='+', hold=False, internal=False, opening=False)
+        ], main_currency.pk)
+        context['total_out'] = convert_all_transactions_amounts_to_main_currency_precisely([
+            {'amount': tx.amount, 'exchange_rate': tx.exchange_rate.pk if tx.exchange_rate else None,
+             'from_account__currency': tx.from_account.currency.pk if tx.from_account else main_currency.pk, 'date': tx.date}
+            for tx in qs.filter(transaction_type='-', hold=False, internal=False, opening=False)
+        ], main_currency.pk)
+        context['total_hold'] = convert_all_transactions_amounts_to_main_currency_precisely([
+            {'amount': tx.amount, 'exchange_rate': tx.exchange_rate.pk if tx.exchange_rate else None,
+             'from_account__currency': tx.from_account.currency.pk if tx.from_account else main_currency.pk, 'date': tx.date}
+            for tx in qs.filter(hold=True, transaction_type='+')
+        ], main_currency.pk)
         context['total_cash_flow'] = context['total_in'] - context['total_out']
 
         context['main_currency']  = main_currency.code
@@ -1711,14 +1746,17 @@ class TagListView(GeneralListView):
         ).prefetch_related('accounts_money_tags').select_related('currency').annotate(
             total=Coalesce(Sum('accounts_money_tags__amount'), Decimal(0))
         ).order_by('name')
+        exchange_rates = get_current_exchange_rates()
+        main_currency_pk = self.request.user.main_currency.currency.pk
         alt = []
         for account in accounts_money_tags:
             assigned, balance = [x['total'] for x in convert_each(
-                [{'total': account.total, 'currency': account.currency.pk}, {'total': account.current_balance, 'currency': account.currency.pk}], 
-                 self.request.user.main_currency.currency.pk
+                [{'total': account.total, 'currency': account.currency.pk}, {'total': account.current_balance, 'currency': account.currency.pk}],
+                main_currency_pk,
+                exchange_rates
             )]
 
-            assigned = assigned if assigned != None else 0
+            assigned = assigned if assigned is not None else Decimal('0.00')
 
             alt.append({'account': account,
             'balance': {
@@ -1748,8 +1786,10 @@ class TagListView(GeneralListView):
         Decimal: The total current balance of all accounts visible to the user in the
         user's main currency.
         """
-        accounts_balance = Account.objects.filter(owner=self.request.user, visible=True).annotate(total=Sum('current_balance')).values('currency','total')
-        return convert_all(accounts_balance, self.request.user.main_currency.currency.pk)
+        accounts_balance = Account.objects.filter(
+            owner=self.request.user, visible=True
+        ).values('currency').annotate(total=Sum('current_balance'))
+        return convert_all(accounts_balance, self.request.user.main_currency.currency.pk, get_current_exchange_rates())
     
     def get_assigned_balance(self):
         """
@@ -1764,27 +1804,21 @@ class TagListView(GeneralListView):
         Decimal: The total assigned balance of all visible accounts in the user's main currency.
         """
 
-        assigned_balance = MoneyTag.objects.filter(account__owner=self.request.user, account__visible=True).annotate(total=Sum('amount'), currency=F('account__currency__pk')).values('currency','total')
-        return convert_all(assigned_balance, self.request.user.main_currency.currency.pk)
+        assigned_balance = MoneyTag.objects.filter(
+            account__owner=self.request.user, account__visible=True
+        ).values(currency=F('account__currency__pk')).annotate(total=Sum('amount'))
+        return convert_all(assigned_balance, self.request.user.main_currency.currency.pk, get_current_exchange_rates())
     
     def get_object_list(self, object_list):
         """
         Retrieves a list of tags with their total assigned balance and the difference between the current month and the previous month in the user's main currency.
-
-        This method iterates over the given object_list, which is expected to be a list of MoneyTag objects. For each tag, it calculates the total assigned balance by summing the amounts of all MoneyTags associated with the tag, and converts the result to the user's main currency using the current exchange rates. It then calculates the difference between the current month and the previous month by querying the TagHistory model, and stores the result as 'flow' and 'pctg' in the returned list. The 'history' key stores the amount assigned to the tag for each month.
-
-        Parameters:
-        object_list (list): A list of MoneyTag objects.
-
-        Returns:
-        list: A list of dictionaries, each containing a tag, its total assigned balance in the user's main currency, the difference between the current month and the previous month, and the amount assigned to the tag for each month.
         """
         exchange_rates = get_current_exchange_rates()
         main_currency_pk = self.request.user.main_currency.currency.pk
         alt = []
         for tag in object_list:
-            total = 0
             distribution = []
+            raw_items = []
             
             for money_tag in tag.money_tags.all():
                 if money_tag.amount != 0 and money_tag.account.visible:
@@ -1794,24 +1828,27 @@ class TagListView(GeneralListView):
                         'amount': money_tag.amount,
                         'converted': converted_val,
                     })
-                    total += converted_val
+                    raw_items.append({'total': money_tag.amount, 'currency': money_tag.account.currency.pk})
+
+            total = convert_all(raw_items, main_currency_pk, exchange_rates)
             
             alt.append({
                 'tag': tag,
                 'total': total,
                 'distribution': distribution,
-                'spent': round(convert_all_transactions_amounts_to_main_currency_precisely(
+                'spent': convert_all_transactions_amounts_to_main_currency_precisely(
                     tag.transactions.filter(
                         date__year=datetime.date.today().year, 
                         date__month=datetime.date.today().month, 
                         transaction_type='-',
                         hold=False,
-                        internal=False
-                    ).values(
+                        internal=False,
+                        opening=False,
+                    ).exclude(from_account__visible=False).values(
                         'amount', 'from_account__currency', 'date', 'exchange_rate'
                     ), 
-                    self.request.user.main_currency.currency.pk
-                ), 2),
+                    main_currency_pk
+                ),
                 'history': TagHistory.objects.filter(tag=tag).order_by('-year', '-month').values('year', 'month', 'amount', 'spent'),
             })
 
@@ -2014,29 +2051,39 @@ class TagAssignment(LoginRequiredMixin, View):
         context = {}
         context['account'] = Account.objects.select_related('currency').get(pk=self.kwargs['pk'])
         context['forms'] = self.get_forms(context['account'], request)
-        context['exchange_rate'] = ExchangeRate.objects.get(
+        main_currency = self.request.user.main_currency.currency
+        exchange_rates = get_current_exchange_rates()
+
+        context['exchange_rate'] = ExchangeRate.objects.filter(
             active=True, 
-            currency1=self.request.user.main_currency.currency, 
+            currency1=main_currency, 
             currency2=context['account'].currency
-        ).exchange_rate if context['account'].currency != self.request.user.main_currency.currency else 1
-        
+        ).order_by('-date', '-id').first().exchange_rate if context['account'].currency != main_currency else Decimal('1.000000')
+
+        total_account_ac = MoneyTag.objects.filter(account=context['account']).aggregate(
+            total=Coalesce(Sum('amount'), Decimal('0.00'))
+        )['total']
+        account_balance_mc = convert_all(
+            [{'total': context['account'].current_balance, 'currency': context['account'].currency.pk}],
+            main_currency.pk, exchange_rates
+        )
+        total_account_mc = convert_all(
+            [{'total': total_account_ac, 'currency': context['account'].currency.pk}],
+            main_currency.pk, exchange_rates
+        )
+        total_tags_mc = convert_all(
+            MoneyTag.objects.filter(
+                tag__user=self.request.user, account__visible=True
+            ).values(currency=F('account__currency__pk')).annotate(total=Sum('amount')),
+            main_currency.pk, exchange_rates
+        )
+
         context['totals'] = {
-            'total_account': sum([ x['total'] for x in convert_each(
-                MoneyTag.objects.filter(account=context['account']).annotate(
-                    total=F('amount'), currency=F('account__currency__pk')
-                ).values('total', 'currency'), 
-                context['account'].currency.pk
-            )]),
-            'total_tags': round(sum([ x['total'] for x in convert_each(
-                    MoneyTag.objects.filter(tag__in=Tag.objects.filter(user=self.request.user)).annotate(
-                        total=F('amount'), currency=F('account__currency__pk')
-                    ).values('total', 'currency'),
-                    context['account'].currency.pk
-                )]
-            ) * context['exchange_rate'], 2),
+            'total_account': round(total_account_ac, 2),
+            'total_tags': total_tags_mc,
+            'not_assigned': account_balance_mc - total_account_mc,
+            'not_assigned_ac': round(context['account'].current_balance - total_account_ac, 2),
         }
-        context['totals']['not_assigned'] = round(context['account'].current_balance * context['exchange_rate'] - context['totals']['total_account'] * context['exchange_rate'], 2)
-        context['totals']['not_assigned_ac'] = round(context['account'].current_balance - context['totals']['total_account'], 2)
         return context
 
     def get(self, request, *args, **kwargs):
@@ -2365,7 +2412,9 @@ class HistoricBalanceListView(GeneralListView):
         return self.filter_class(
             query_dict,
             request=self.request,
-            queryset=self.model.objects.select_related('account').filter(account__owner=self.request.user).order_by('account__name')
+            queryset=self.model.objects.select_related('account', 'account__currency').filter(
+                account__owner=self.request.user, account__visible=True
+            ).order_by('account__name')
         )
     
     def get_context_data(self, **kwargs):
@@ -2387,76 +2436,53 @@ class HistoricBalanceListView(GeneralListView):
         """
         context = super().get_context_data(**kwargs)
 
-        if self.request.GET.get('year') and self.request.GET.get('month') :
-            exchange_rates = ExchangeRate.objects.filter(
-                date__year=int(self.request.GET.get('year', datetime.date.today().year)),
-                date__month=int(self.request.GET.get('month', datetime.date.today().month))
-            ).order_by(
-                'currency1', 'currency2', '-date'
-            ).values('currency1', 'currency2', 'exchange_rate')
-
-            unique_exchange_rates = {}
-            for rate in exchange_rates:
-                key = (rate['currency1'], rate['currency2'])
-                if key not in unique_exchange_rates:
-                    unique_exchange_rates[key] = rate
-
-            exchange_rates = list(unique_exchange_rates.values())
-        else:
-            exchange_rates = get_current_exchange_rates().order_by(
-                'currency1', 'currency2', '-date'
-            )
-        
-        context['object_list'] = context['object_list'].annotate(
-            total_in=Coalesce(Sum('account__transaction_from_account__amount', output_field=DecimalField(), filter=Q(account__transaction_from_account__transaction_type='+', account__transaction_from_account__date__year=F('year'), account__transaction_from_account__date__month=F('month'), account__transaction_from_account__hold=False)), Value(Decimal(0))),
-            total_out=Coalesce(Sum('account__transaction_from_account__amount', output_field=DecimalField(), filter=Q(account__transaction_from_account__transaction_type='-', account__transaction_from_account__date__year=F('year'), account__transaction_from_account__date__month=F('month'), account__transaction_from_account__hold=False)), Value(Decimal(0))),
-            total_internal_in=Coalesce(Sum('account__transaction_from_account__amount', output_field=DecimalField(), filter=Q(account__transaction_from_account__transaction_type='+', account__transaction_from_account__internal=True, account__transaction_from_account__date__year=F('year'), account__transaction_from_account__date__month=F('month'), account__transaction_from_account__hold=False, account__transaction_from_account__from_account__owner=F('account__owner'))), Value(Decimal(0))),
-            total_internal_out=Coalesce(Sum('account__transaction_from_account__amount', output_field=DecimalField(), filter=Q(account__transaction_from_account__transaction_type='-', account__transaction_from_account__internal=True, account__transaction_from_account__date__year=F('year'), account__transaction_from_account__date__month=F('month'), account__transaction_from_account__hold=False, account__transaction_from_account__from_account__owner=F('account__owner'))), Value(Decimal(0))),
-            total_external_in=F('total_in') - F('total_internal_in'),
-            total_external_out=F('total_out') - F('total_internal_out')
-        )
+        today = datetime.date.today()
+        selected_year = int(self.request.GET.get('year') or today.year)
+        selected_month = int(self.request.GET.get('month') or today.month)
+        month_end = datetime.date(selected_year, selected_month, calendar.monthrange(selected_year, selected_month)[1])
+        exchange_rates = get_exchange_rates_as_of(month_end)
+        main_currency_pk = self.request.user.main_currency.currency.pk
 
         context['filter'] = self.filter_class(
             self.request.GET if self.request.GET else {
-                'year': str(datetime.date.today().year),
-                'month': str(datetime.date.today().month)
+                'year': str(selected_year),
+                'month': str(selected_month)
             },
             request=self.request
         )
 
-        context['object_list'] = [
-            {
+        hb_rows = []
+        for obj in context['object_list']:
+            month_txs = list(Transaction.objects.filter(
+                from_account=obj.account,
+                date__year=obj.year,
+                date__month=obj.month,
+                hold=False,
+                opening=False,
+            ).values('amount', 'from_account__currency', 'date', 'exchange_rate', 'transaction_type', 'internal'))
+
+            in_txs = [t for t in month_txs if t['transaction_type'] == '+']
+            out_txs = [t for t in month_txs if t['transaction_type'] == '-']
+            int_in_txs = [t for t in in_txs if t['internal']]
+            int_out_txs = [t for t in out_txs if t['internal']]
+            ext_in_txs = [t for t in in_txs if not t['internal']]
+            ext_out_txs = [t for t in out_txs if not t['internal']]
+
+            hb_rows.append({
                 'balance': convert_all(
                     [{'total': obj.balance, 'currency': obj.account.currency.pk}],
-                    self.request.user.main_currency.currency.pk, exchange_rates
+                    main_currency_pk, exchange_rates
                 ),
-                'total_in': convert_all(
-                    [{'total': obj.total_in, 'currency': obj.account.currency.pk}],
-                    self.request.user.main_currency.currency.pk, exchange_rates
-                ),
-                'total_out': convert_all(
-                    [{'total': obj.total_out, 'currency': obj.account.currency.pk}],
-                    self.request.user.main_currency.currency.pk, exchange_rates
-                ),
-                'total_internal_in': convert_all(
-                    [{'total': obj.total_internal_in, 'currency': obj.account.currency.pk}],
-                    self.request.user.main_currency.currency.pk, exchange_rates
-                ),
-                'total_internal_out': convert_all(
-                    [{'total': obj.total_internal_out, 'currency': obj.account.currency.pk}],
-                    self.request.user.main_currency.currency.pk, exchange_rates
-                ),
-                'total_external_in': convert_all(
-                    [{'total': obj.total_external_in, 'currency': obj.account.currency.pk}],
-                    self.request.user.main_currency.currency.pk, exchange_rates
-                ),
-                'total_external_out': convert_all(
-                    [{'total': obj.total_external_out, 'currency': obj.account.currency.pk}],
-                    self.request.user.main_currency.currency.pk, exchange_rates
-                ),
+                'total_in': convert_all_transactions_amounts_to_main_currency_precisely(in_txs, main_currency_pk),
+                'total_out': convert_all_transactions_amounts_to_main_currency_precisely(out_txs, main_currency_pk),
+                'total_internal_in': convert_all_transactions_amounts_to_main_currency_precisely(int_in_txs, main_currency_pk),
+                'total_internal_out': convert_all_transactions_amounts_to_main_currency_precisely(int_out_txs, main_currency_pk),
+                'total_external_in': convert_all_transactions_amounts_to_main_currency_precisely(ext_in_txs, main_currency_pk),
+                'total_external_out': convert_all_transactions_amounts_to_main_currency_precisely(ext_out_txs, main_currency_pk),
                 'obj': obj
-            } for obj in context['object_list']
-        ]
+            })
+
+        context['object_list'] = hb_rows
 
         # add the sum of all the expenses and income of the transactions that do not have an account
         # please assume these are in main currency
@@ -2951,24 +2977,19 @@ class ExchangeRateListView(LoginRequiredMixin, ListView):
 
 def calculate_all_users_balances():
     """
-    Computes total balance across visible accounts for each user in their main currency.
-    Used for automatic exchange rate reconciliation (as in update_exchange_rate.py).
+    Computes total balance across visible accounts for each user in their main currency,
+    using the exact same conversion helper and active exchange rates as all views.
     """
     User = get_user_model()
     users = User.objects.prefetch_related('main_currency__currency').filter(main_currency__isnull=False)
+    exchange_rates = get_current_exchange_rates()
     totals = {}
     for user in users:
-        mc = user.main_currency.currency
-        accounts = Account.objects.filter(owner=user, visible=True).prefetch_related('currency')
-        tot = Decimal('0.00')
-        for account in accounts:
-            if account.currency == mc:
-                tot += account.current_balance
-            else:
-                er = ExchangeRate.objects.filter(currency1=mc, currency2=account.currency, active=True).last()
-                rate = er.exchange_rate if er else Decimal('1.0')
-                tot += account.current_balance * rate
-        totals[user] = tot
+        mc_pk = user.main_currency.currency.pk
+        balances = Account.objects.filter(
+            owner=user, visible=True
+        ).values('currency').annotate(total=Sum('current_balance'))
+        totals[user] = convert_all(balances, mc_pk, exchange_rates)
     return totals
 
 class UpdateExchangeRatesView(LoginRequiredMixin, View):
