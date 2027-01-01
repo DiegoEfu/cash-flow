@@ -179,39 +179,93 @@
   </div>
   {% endif %}
 
-  <!-- Historical External Expense Averages Panel (Read-only calculation) -->
+  <!-- Historical External Expense Averages & Health KPIs Panel (Read-only calculation) -->
   <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <div>
-        <h2 class="text-sm font-bold text-white uppercase tracking-wide">Gastos Externos Promedio (Histórico General y por Etiqueta)</h2>
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">Gastos Externos Promedio e Indicadores de Salud</h2>
         <p class="text-[11px] text-gray-400">
-          Calculado sobre todas las salidas externas efectivas ({{ext_global_count}} txs en {{ext_n_months}} meses activos) usando tasa histórica.
+          Histórico de todas las salidas externas efectivas ({{ext_global_count}} txs en {{ext_n_months}} meses activos) usando tasa histórica. Solo lectura.
         </p>
       </div>
-      <div class="flex items-center gap-3 text-xs font-mono">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
         <div class="bg-base-200/50 border border-white/10 px-3 py-1.5 rounded-xl">
-          <span class="text-gray-400 font-sans text-[10px] block">Prom. Mensual General</span>
+          <span class="text-gray-400 font-sans text-[10px] block">Prom. Mensual</span>
           <span class="text-error font-extrabold">{{main_currency.code}} {{ext_overall_avg_month|floatformat:2}}/mes</span>
         </div>
         <div class="bg-base-200/50 border border-white/10 px-3 py-1.5 rounded-xl">
-          <span class="text-gray-400 font-sans text-[10px] block">Prom. por Transacción</span>
-          <span class="text-warning font-extrabold">{{main_currency.code}} {{ext_overall_avg_tx|floatformat:2}}/tx</span>
+          <span class="text-gray-400 font-sans text-[10px] block">Mediana Mensual</span>
+          <span class="text-white font-extrabold">{{main_currency.code}} {{ext_overall_median|floatformat:2}}</span>
+        </div>
+        <div class="bg-base-200/50 border border-white/10 px-3 py-1.5 rounded-xl">
+          <span class="text-gray-400 font-sans text-[10px] block">Prom. / Tx</span>
+          <span class="text-warning font-extrabold">{{main_currency.code}} {{ext_overall_avg_tx|floatformat:2}}</span>
         </div>
       </div>
     </div>
 
+    <!-- Financial Health KPI Row -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="bg-base-200/40 rounded-2xl p-3 border border-white/5">
+        <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">Runway General</span>
+        <p class="text-lg font-extrabold font-mono text-info mt-0.5">
+          {% if ext_overall_runway is not None %}{{ext_overall_runway}} <span class="text-xs font-sans font-normal text-gray-400">meses</span>{% else %}-{% endif %}
+        </p>
+        <span class="text-[10px] text-gray-500 font-mono">Bal: {{main_currency.code}} {{total_visible_balance|floatformat:2}}</span>
+      </div>
+
+      <div class="bg-base-200/40 rounded-2xl p-3 border border-white/5">
+        <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">Tasa de Ahorro (Período)</span>
+        <p class="text-lg font-extrabold font-mono mt-0.5 {% if savings_rate is not None and savings_rate >= 0 %}text-success{% elif savings_rate is not None %}text-error{% else %}text-gray-400{% endif %}">
+          {% if savings_rate is not None %}{{savings_rate}}%{% else %}N/D{% endif %}
+        </p>
+        <span class="text-[10px] text-gray-500">(Entr. - Sal.) / Entr.</span>
+      </div>
+
+      <div class="bg-base-200/40 rounded-2xl p-3 border border-white/5">
+        <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">Fricción Financiera</span>
+        <p class="text-lg font-extrabold font-mono text-warning mt-0.5">{{friction_pct}}%</p>
+        <span class="text-[10px] text-gray-500 font-mono">{{main_currency.code}} {{ext_friction_total|floatformat:2}} (comis./imp.)</span>
+      </div>
+
+      <div class="bg-base-200/40 rounded-2xl p-3 border border-white/5">
+        <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">Cobertura Etiquetado</span>
+        <p class="text-lg font-extrabold font-mono {% if tagging_completeness >= 90 %}text-success{% else %}text-warning{% endif %} mt-0.5">{{tagging_completeness}}%</p>
+        <span class="text-[10px] text-gray-500 font-mono">Sin tag: {{main_currency.code}} {{ext_untagged_total|floatformat:2}} ({{ext_untagged_count}} txs)</span>
+      </div>
+
+      <div class="bg-base-200/40 rounded-2xl p-3 border border-white/5 col-span-2 lg:col-span-1">
+        <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">
+          {% if burn_rate_projection is not None %}Proyección Cierre Mes{% else %}Estabilidad Global (CV){% endif %}
+        </span>
+        {% if burn_rate_projection is not None %}
+          <p class="text-lg font-extrabold font-mono text-error mt-0.5">{{main_currency.code}} {{burn_rate_projection|floatformat:2}}</p>
+          <span class="text-[10px] text-gray-500">Ritmo actual del mes</span>
+        {% else %}
+          <p class="text-lg font-extrabold font-mono text-white mt-0.5">
+            {% if ext_overall_cv is not None %}{{ext_overall_cv}}%{% else %}-{% endif %}
+            <span class="badge badge-xs {{ext_overall_stab_badge}} font-sans ml-1 align-middle">{{ext_overall_stab_label}}</span>
+          </p>
+          <span class="text-[10px] text-gray-500">σ / μ mensual</span>
+        {% endif %}
+      </div>
+    </div>
+
     {% if ext_tag_averages %}
-    <div class="overflow-x-auto max-h-72">
+    <div class="overflow-x-auto max-h-80">
       <table class="table table-xs w-full text-center font-mono">
         <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans sticky top-0 bg-base-200/90">
           <tr>
             <th class="text-left">Etiqueta</th>
             <th class="text-right">Total ({{main_currency.code}})</th>
+            <th class="text-right">% Peso</th>
             <th>Txs</th>
-            <th>Meses Act.</th>
-            <th class="text-right">Prom. / Mes Activo</th>
-            <th class="text-right">Prom. / Mes Global</th>
+            <th>Meses</th>
+            <th class="text-right">Prom. / Mes Act.</th>
+            <th class="text-right">Mediana</th>
+            <th class="text-right">CV% / Tipo</th>
             <th class="text-right">Prom. / Tx</th>
+            <th class="text-right">Runway</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-white/5 text-xs">
@@ -219,11 +273,19 @@
           <tr class="hover:bg-base-100/30">
             <td class="text-left font-bold text-white font-sans">{{row.name}}</td>
             <td class="text-right text-error">{{row.total|floatformat:2}}</td>
+            <td class="text-right text-gray-300">{{row.share_pct}}%</td>
             <td class="text-gray-400">{{row.count}}</td>
             <td class="text-gray-400">{{row.active_months}}</td>
-            <td class="text-right text-error font-bold">{{row.avg_per_active_month|floatformat:2}}</td>
-            <td class="text-right text-gray-300">{{row.avg_per_global_month|floatformat:2}}</td>
+            <td class="text-right text-error font-bold tooltip tooltip-left cursor-help" data-tip="Rango: {{row.min_month|floatformat:2}} – {{row.max_month|floatformat:2}} · Prom. global ({{ext_n_months}}m): {{row.avg_per_global_month|floatformat:2}}">{{row.avg_per_active_month|floatformat:2}}</td>
+            <td class="text-right text-gray-200">{{row.median_month|floatformat:2}}</td>
+            <td class="text-right whitespace-nowrap">
+              {% if row.cv_pct is not None %}<span class="text-gray-300 mr-1">{{row.cv_pct}}%</span>{% endif %}
+              <span class="badge badge-xs {{row.stability_badge}} font-sans">{{row.stability_label}}</span>
+            </td>
             <td class="text-right text-warning">{{row.avg_per_tx|floatformat:2}}</td>
+            <td class="text-right {% if row.runway_months is not None %}text-info font-bold{% else %}text-gray-500{% endif %}" {% if row.assigned_mc is not None %}title="Asignado: {{main_currency.code}} {{row.assigned_mc|floatformat:2}}"{% endif %}>
+              {% if row.runway_months is not None %}{{row.runway_months}}m{% else %}-{% endif %}
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -231,11 +293,17 @@
           <tr>
             <td class="text-left font-sans">TOTAL GENERAL</td>
             <td class="text-right text-error">{{ext_global_total|floatformat:2}}</td>
+            <td class="text-right">100%</td>
             <td>{{ext_global_count}}</td>
             <td>{{ext_n_months}}</td>
             <td class="text-right text-error">{{ext_overall_avg_month|floatformat:2}}</td>
-            <td class="text-right text-gray-300">{{ext_overall_avg_month|floatformat:2}}</td>
+            <td class="text-right">{{ext_overall_median|floatformat:2}}</td>
+            <td class="text-right">
+              {% if ext_overall_cv is not None %}{{ext_overall_cv}}% {% endif %}
+              <span class="badge badge-xs {{ext_overall_stab_badge}} font-sans">{{ext_overall_stab_label}}</span>
+            </td>
             <td class="text-right text-warning">{{ext_overall_avg_tx|floatformat:2}}</td>
+            <td class="text-right text-info">{% if ext_overall_runway is not None %}{{ext_overall_runway}}m{% else %}-{% endif %}</td>
           </tr>
         </tfoot>
       </table>

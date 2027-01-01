@@ -3603,7 +3603,7 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             'month_dev_pcts': [float(m['dev_pct']) if m['dev_pct'] is not None else 0.0 for m in global_monthly_summary],
         }
 
-        # Build historical external expense averages (read-only, across ALL history for selected tags + overall)
+        # Build historical external expense averages & financial health KPIs (read-only)
         all_ext_exp_qs = Transaction.objects.select_related(
             'from_account', 'from_account__currency', 'tag', 'exchange_rate'
         ).filter(
@@ -3616,26 +3616,116 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
         all_ext_exp_list = list(all_ext_exp_qs)
         to_mc_hist = self._build_tx_converter(all_ext_exp_list, main_currency_pk)
 
+        # Current active balances & assigned per tag (for Runway / coverage in months)
+        active_ers = get_current_exchange_rates()
+        total_visible_balance = convert_all(
+            Account.objects.filter(owner=request.user, visible=True).values('currency').annotate(total=Sum('current_balance')),
+            main_currency_pk,
+            active_ers,
+        )
+        assigned_by_tag_raw = {}
+        for mt in MoneyTag.objects.filter(
+            account__owner=request.user, account__visible=True, tag__user=request.user
+        ).values('tag_id', currency=F('account__currency')).annotate(total=Sum('amount')):
+            assigned_by_tag_raw.setdefault(str(mt['tag_id']), []).append({
+                'currency': mt['currency'],
+                'total': mt['total'],
+            })
+        assigned_by_tag_mc = {
+            tk: convert_all(items, main_currency_pk, active_ers)
+            for tk, items in assigned_by_tag_raw.items()
+        }
+
+        def _median(vals):
+            if not vals:
+                return Decimal('0.00')
+            s = sorted(vals)
+            mid = len(s) // 2
+            if len(s) % 2 == 1:
+                return round(s[mid], 2)
+            return round((s[mid - 1] + s[mid]) / Decimal('2'), 2)
+
+        def _stability(cv, n_months):
+            if n_months < 2 or cv is None:
+                return ('Único', 'badge-ghost')
+            if cv < Decimal('20'):
+                return ('Fijo', 'badge-success')
+            if cv <= Decimal('50'):
+                return ('Variable', 'badge-warning')
+            return ('Volátil', 'badge-error')
+
         ext_global_months = {}
         ext_global_total = Decimal('0')
         ext_global_count = 0
+        ext_untagged_total = Decimal('0')
+        ext_untagged_count = 0
+        ext_friction_total = Decimal('0')
         ext_by_tag = {}
+        friction_keywords = ('comisi', 'pérdida', 'perdida', 'impuesto', 'arancel')
+
         for tx in all_ext_exp_list:
             val = to_mc_hist(tx)
             ym = (tx.date.year, tx.date.month)
             ext_global_months[ym] = ext_global_months.get(ym, Decimal('0')) + val
             ext_global_total += val
             ext_global_count += 1
-            tkey = str(tx.tag_id) if tx.tag_id else '__none__'
-            tname = tx.tag.name if tx.tag else '(Sin etiqueta)'
-            entry = ext_by_tag.setdefault(tkey, {'name': tname, 'total': Decimal('0'), 'count': 0, 'months': set()})
+            if tx.tag_id:
+                tkey = str(tx.tag_id)
+                tname = tx.tag.name
+                tlow = tname.lower()
+                if any(k in tlow for k in friction_keywords):
+                    ext_friction_total += val
+            else:
+                tkey = '__none__'
+                tname = '(Sin etiqueta)'
+                ext_untagged_total += val
+                ext_untagged_count += 1
+            entry = ext_by_tag.setdefault(tkey, {'name': tname, 'total': Decimal('0'), 'count': 0, 'months': {}})
             entry['total'] += val
             entry['count'] += 1
-            entry['months'].add(ym)
+            entry['months'][ym] = entry['months'].get(ym, Decimal('0')) + val
 
         ext_n_months = len(ext_global_months)
+        ext_global_month_vals = list(ext_global_months.values())
+        ext_overall_mean, ext_overall_std = self._calc_stats(ext_global_month_vals)
         ext_overall_avg_month = round(ext_global_total / Decimal(ext_n_months), 2) if ext_n_months else Decimal('0.00')
         ext_overall_avg_tx = round(ext_global_total / Decimal(ext_global_count), 2) if ext_global_count else Decimal('0.00')
+        ext_overall_median = _median(ext_global_month_vals)
+        ext_overall_cv = round((ext_overall_std / ext_overall_mean) * Decimal('100'), 1) if (ext_n_months >= 2 and ext_overall_mean > 0) else None
+        ext_overall_stab_label, ext_overall_stab_badge = _stability(ext_overall_cv, ext_n_months)
+        ext_overall_runway = round(total_visible_balance / ext_overall_avg_month, 1) if ext_overall_avg_month > 0 else None
+
+        # Financial health KPIs (use ALL external period income/expense when viewing all tags for accurate savings rate)
+        if not selected_tag_id:
+            period_ext_qs = Transaction.objects.select_related(
+                'from_account', 'from_account__currency', 'exchange_rate'
+            ).filter(
+                Q(from_account__owner=request.user) | Q(user=request.user),
+                date__year=year,
+                hold=False,
+                internal=False,
+                opening=False,
+            ).exclude(from_account__visible=False)
+            if mode == 'month':
+                period_ext_qs = period_ext_qs.filter(date__month=month)
+            period_ext_list = list(period_ext_qs)
+            to_mc_period = self._build_tx_converter(period_ext_list, main_currency_pk)
+            period_in_all = sum((to_mc_period(t) for t in period_ext_list if t.transaction_type == '+'), Decimal('0'))
+            period_out_all = sum((to_mc_period(t) for t in period_ext_list if t.transaction_type == '-'), Decimal('0'))
+            savings_rate = round(((period_in_all - period_out_all) / period_in_all) * Decimal('100'), 1) if period_in_all > 0 else None
+        else:
+            savings_rate = round(((grand_income - grand_expense) / grand_income) * Decimal('100'), 1) if grand_income > 0 else None
+        friction_pct = round((ext_friction_total / ext_global_total) * Decimal('100'), 1) if ext_global_total > 0 else Decimal('0.0')
+        untagged_pct = round((ext_untagged_total / ext_global_total) * Decimal('100'), 1) if ext_global_total > 0 else Decimal('0.0')
+        tagging_completeness = round(Decimal('100') - untagged_pct, 1) if ext_global_total > 0 else Decimal('100.0')
+
+        # Burn rate projection if viewing the current month
+        burn_rate_projection = None
+        if mode == 'month' and year == today.year and month == today.month and grand_expense > 0:
+            days_in_month = calendar.monthrange(year, month)[1]
+            elapsed = max(today.day, 1)
+            burn_rate_projection = round((grand_expense / Decimal(elapsed)) * Decimal(days_in_month), 2)
+
         ext_tag_averages = []
         allowed_tag_keys = {str(t.pk) for t in tags_to_report}
         if not selected_tag_id:
@@ -3643,15 +3733,36 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
         for tkey, entry in ext_by_tag.items():
             if tkey not in allowed_tag_keys:
                 continue
-            m_act = len(entry['months'])
+            m_vals = list(entry['months'].values())
+            m_act = len(m_vals)
+            t_mean, t_std = self._calc_stats(m_vals)
+            t_med = _median(m_vals)
+            t_min = round(min(m_vals), 2) if m_vals else Decimal('0.00')
+            t_max = round(max(m_vals), 2) if m_vals else Decimal('0.00')
+            t_cv = round((t_std / t_mean) * Decimal('100'), 1) if (m_act >= 2 and t_mean > 0) else None
+            stab_label, stab_badge = _stability(t_cv, m_act)
+            share_pct = round((entry['total'] / ext_global_total) * Decimal('100'), 1) if ext_global_total > 0 else Decimal('0.0')
+            avg_act = round(entry['total'] / Decimal(m_act), 2) if m_act else Decimal('0.00')
+            assigned_mc = assigned_by_tag_mc.get(tkey, Decimal('0.00')) if tkey != '__none__' else None
+            runway = round(assigned_mc / avg_act, 1) if (assigned_mc is not None and avg_act > 0) else None
+
             ext_tag_averages.append({
                 'name': entry['name'],
                 'total': round(entry['total'], 2),
+                'share_pct': share_pct,
                 'count': entry['count'],
                 'active_months': m_act,
-                'avg_per_active_month': round(entry['total'] / Decimal(m_act), 2) if m_act else Decimal('0.00'),
+                'avg_per_active_month': avg_act,
                 'avg_per_global_month': round(entry['total'] / Decimal(ext_n_months), 2) if ext_n_months else Decimal('0.00'),
+                'median_month': t_med,
+                'min_month': t_min,
+                'max_month': t_max,
+                'cv_pct': t_cv,
+                'stability_label': stab_label,
+                'stability_badge': stab_badge,
                 'avg_per_tx': round(entry['total'] / Decimal(entry['count']), 2) if entry['count'] else Decimal('0.00'),
+                'assigned_mc': assigned_mc,
+                'runway_months': runway,
             })
         ext_tag_averages.sort(key=lambda r: r['avg_per_active_month'], reverse=True)
 
@@ -3677,11 +3788,25 @@ class TagCashFlowReportView(LoginRequiredMixin, View):
             'total_tx_count': total_tx_count,
             'active_tags_count': active_tags_count,
             'total_tags_count': len(tags_to_report),
+            'total_visible_balance': total_visible_balance,
             'ext_global_total': round(ext_global_total, 2),
             'ext_global_count': ext_global_count,
             'ext_n_months': ext_n_months,
             'ext_overall_avg_month': ext_overall_avg_month,
             'ext_overall_avg_tx': ext_overall_avg_tx,
+            'ext_overall_median': ext_overall_median,
+            'ext_overall_cv': ext_overall_cv,
+            'ext_overall_stab_label': ext_overall_stab_label,
+            'ext_overall_stab_badge': ext_overall_stab_badge,
+            'ext_overall_runway': ext_overall_runway,
+            'ext_friction_total': round(ext_friction_total, 2),
+            'friction_pct': friction_pct,
+            'ext_untagged_total': round(ext_untagged_total, 2),
+            'ext_untagged_count': ext_untagged_count,
+            'untagged_pct': untagged_pct,
+            'tagging_completeness': tagging_completeness,
+            'savings_rate': savings_rate,
+            'burn_rate_projection': burn_rate_projection,
             'ext_tag_averages': ext_tag_averages,
             'chart_data': chart_data,
         }
