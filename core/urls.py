@@ -80,6 +80,7 @@ urlpatterns = [
 
     # TAGS VIEWS
     path('tags/', TagListView.as_view(), name="tag_list"),
+    path('tags/report/', TagCashFlowReportView.as_view(), name="tag_cash_flow_report"),
     path('tags/create/', TagCreation.as_view(), name="tag_creation"),
     path('tags/update/<str:pk>/', TagUpdate.as_view(), name="tag_update"),
     path('tags/delete/<str:pk>/', TagDelete.as_view(), name="tag_delete"),

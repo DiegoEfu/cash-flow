@@ -3128,3 +3128,503 @@ def fetch_bcv_rates(request):
         },
         'rates_vs_usd': rates_vs_usd,
     })
+
+
+class TagCashFlowReportView(LoginRequiredMixin, View):
+    """
+    Interactive cash flow report by declared tag for a given month or year.
+    - Separates Income (+) and Expense (-) transactions per tag using historical exchange rates.
+    - Computes net cash flow per tag (and 12-month breakdown in yearly mode).
+    - Detects relative deviations (vs monthly goal, prior active 3-month baseline, or yearly mean / z-score).
+    - Supports CSV export (?format=csv) and rich Chart.js visualizations.
+    """
+    template_name = 'partials/tags/report.html'
+    MONTH_NAMES = [
+        (1, 'Enero', 'Ene'), (2, 'Febrero', 'Feb'), (3, 'Marzo', 'Mar'),
+        (4, 'Abril', 'Abr'), (5, 'Mayo', 'May'), (6, 'Junio', 'Jun'),
+        (7, 'Julio', 'Jul'), (8, 'Agosto', 'Ago'), (9, 'Septiembre', 'Sep'),
+        (10, 'Octubre', 'Oct'), (11, 'Noviembre', 'Nov'), (12, 'Diciembre', 'Dic'),
+    ]
+
+    def _build_tx_converter(self, transactions, main_currency_pk):
+        """Returns a callable converting a Transaction instance to unrounded Decimal in main_currency."""
+        er_ids = [tx.exchange_rate_id for tx in transactions if tx.exchange_rate_id]
+        er_map = {
+            row['id']: row
+            for row in ExchangeRate.objects.filter(id__in=er_ids).values('id', 'exchange_rate', 'currency1', 'currency2')
+        } if er_ids else {}
+        fallback_cache = {}
+
+        def to_mc(tx):
+            amount = Decimal(tx.amount or 0)
+            if amount == 0:
+                return Decimal('0')
+            tx_currency = tx.from_account.currency_id if tx.from_account_id else main_currency_pk
+            if tx_currency == main_currency_pk:
+                return amount
+
+            rate = None
+            if tx.exchange_rate_id and tx.exchange_rate_id in er_map:
+                row = er_map[tx.exchange_rate_id]
+                if row['currency1'] == tx_currency and row['currency2'] == main_currency_pk:
+                    rate = Decimal(row['exchange_rate'])
+                elif row['currency1'] == main_currency_pk and row['currency2'] == tx_currency and row['exchange_rate']:
+                    rate = Decimal('1') / Decimal(row['exchange_rate'])
+
+            if not rate:
+                tx_date = tx.date.date() if isinstance(tx.date, datetime.datetime) else tx.date
+                cache_key = (tx_currency, tx_date)
+                if cache_key not in fallback_cache:
+                    direct = find_transaction_fitting_exchange_rate(tx_currency, main_currency_pk, tx_date)
+                    if direct and direct.exchange_rate:
+                        fallback_cache[cache_key] = Decimal(direct.exchange_rate)
+                    else:
+                        inv = find_transaction_fitting_exchange_rate(main_currency_pk, tx_currency, tx_date)
+                        fallback_cache[cache_key] = (Decimal('1') / Decimal(inv.exchange_rate)) if (inv and inv.exchange_rate) else Decimal('1')
+                rate = fallback_cache[cache_key]
+
+            return (amount / rate) if rate else amount
+
+        return to_mc
+
+    def _classify_deviation(self, pct, z_score=None, over_goal=False):
+        """Classifies relative deviation severity and returns badge metadata."""
+        if (z_score is not None and z_score >= Decimal('1.5')) or (pct is not None and pct >= Decimal('50')):
+            return ('high', 'Alerta Alta', 'badge-error')
+        if (pct is not None and pct >= Decimal('25')) or over_goal:
+            return ('moderate', 'Moderada', 'badge-warning')
+        if pct is not None and pct <= Decimal('-25'):
+            return ('favorable', 'Bajo Promedio', 'badge-success')
+        return ('normal', 'Estable', 'badge-ghost')
+
+    def _calc_stats(self, values):
+        """Computes mean and population std dev over Decimal values."""
+        n = len(values)
+        if n == 0:
+            return Decimal('0.00'), Decimal('0.00')
+        mean = sum(values, Decimal('0')) / Decimal(n)
+        if n < 2:
+            return round(mean, 2), Decimal('0.00')
+        variance = sum((v - mean) ** 2 for v in values) / Decimal(n)
+        std_dev = variance.sqrt() if variance > 0 else Decimal('0')
+        return round(mean, 2), round(std_dev, 2)
+
+    def _prev_month_tuple(self, year, month, steps=1):
+        y, m = year, month
+        for _ in range(steps):
+            if m == 1:
+                m = 12
+                y -= 1
+            else:
+                m -= 1
+        return y, m
+
+    def get(self, request, *args, **kwargs):
+        import csv
+
+        today = datetime.date.today()
+        main_currency = request.user.main_currency.currency
+        main_currency_pk = main_currency.pk
+
+        mode = request.GET.get('mode', 'month')
+        if mode not in ('month', 'year'):
+            mode = 'month'
+
+        try:
+            year = int(request.GET.get('year') or today.year)
+        except ValueError:
+            year = today.year
+
+        try:
+            month = int(request.GET.get('month') or today.month)
+            if not (1 <= month <= 12):
+                month = today.month
+        except ValueError:
+            month = today.month
+
+        selected_tag_id = request.GET.get('tag') or ''
+        tx_type_filter = request.GET.get('type', 'all')
+        if tx_type_filter not in ('all', '+', '-'):
+            tx_type_filter = 'all'
+        include_internal = request.GET.get('include_internal') == 'on'
+
+        all_user_tags = list(Tag.objects.filter(user=request.user).order_by('name'))
+        tags_to_report = [t for t in all_user_tags if str(t.pk) == selected_tag_id] if selected_tag_id else all_user_tags
+
+        # Available years from user's tagged transactions + joined year + current year
+        tx_years = {
+            d.year for d in Transaction.objects.filter(
+                Q(from_account__owner=request.user) | Q(user=request.user),
+                tag__isnull=False
+            ).values_list('date', flat=True)
+        }
+        tx_years.add(today.year)
+        tx_years.add(year)
+        if request.user.date_joined:
+            tx_years.add(request.user.date_joined.year)
+        available_years = sorted(tx_years, reverse=True)
+
+        # Base queryset for the selected period
+        tx_qs = Transaction.objects.select_related(
+            'from_account', 'from_account__currency', 'tag', 'exchange_rate'
+        ).filter(
+            Q(from_account__owner=request.user) | Q(user=request.user),
+            tag__in=tags_to_report,
+            date__year=year,
+            hold=False,
+            opening=False,
+        ).exclude(from_account__visible=False)
+
+        if not include_internal:
+            tx_qs = tx_qs.filter(internal=False)
+        if mode == 'month':
+            tx_qs = tx_qs.filter(date__month=month)
+
+        tx_list = list(tx_qs.order_by('date', 'id'))
+
+        # Baseline transactions for monthly mode (previous 3 months for relative deviation)
+        baseline_txs = []
+        prev_periods = []
+        if mode == 'month':
+            prev_periods = [self._prev_month_tuple(year, month, i) for i in (1, 2, 3)]
+            q_prev = Q()
+            for py, pm in prev_periods:
+                q_prev |= Q(date__year=py, date__month=pm)
+            base_qs = Transaction.objects.select_related(
+                'from_account', 'from_account__currency', 'tag', 'exchange_rate'
+            ).filter(
+                Q(from_account__owner=request.user) | Q(user=request.user),
+                tag__in=tags_to_report,
+                hold=False,
+                opening=False,
+            ).filter(q_prev).exclude(from_account__visible=False)
+            if not include_internal:
+                base_qs = base_qs.filter(internal=False)
+            baseline_txs = list(base_qs)
+
+        # Single batched converter covering both current and baseline transactions
+        to_mc = self._build_tx_converter(tx_list + baseline_txs, main_currency_pk)
+
+        # Group current transactions by tag
+        txs_by_tag = {t.pk: [] for t in tags_to_report}
+        for tx in tx_list:
+            if tx.tag_id in txs_by_tag:
+                txs_by_tag[tx.tag_id].append(tx)
+
+        # Group baseline expenses by tag and (year, month)
+        baseline_expense_by_tag = {t.pk: {p: Decimal('0') for p in prev_periods} for t in tags_to_report}
+        for tx in baseline_txs:
+            if tx.transaction_type == '-' and tx.tag_id in baseline_expense_by_tag:
+                key = (tx.date.year, tx.date.month)
+                if key in baseline_expense_by_tag[tx.tag_id]:
+                    baseline_expense_by_tag[tx.tag_id][key] += to_mc(tx)
+
+        # Handle CSV export
+        if request.GET.get('format') == 'csv':
+            response = HttpResponse(content_type='text/csv; charset=utf-8')
+            period_label = f"{year}-{month:02d}" if mode == 'month' else f"{year}"
+            response['Content-Disposition'] = f'attachment; filename="tag_report_{period_label}.csv"'
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            writer.writerow([
+                'Tag', 'Fecha', 'Cuenta', 'Descripción', 'Tipo',
+                'Interna', 'Moneda Original', 'Monto Original',
+                f'Monto ({main_currency.code})', 'Referencia'
+            ])
+            for tag in tags_to_report:
+                for tx in txs_by_tag[tag.pk]:
+                    if tx_type_filter != 'all' and tx.transaction_type != tx_type_filter:
+                        continue
+                    mc_val = round(to_mc(tx), 2)
+                    signed_mc = mc_val if tx.transaction_type == '+' else -mc_val
+                    writer.writerow([
+                        tag.name,
+                        tx.date.strftime('%Y-%m-%d %H:%M'),
+                        tx.from_account.name if tx.from_account else '-',
+                        tx.description or '',
+                        'Entrada' if tx.transaction_type == '+' else 'Salida',
+                        'Sí' if tx.internal else 'No',
+                        tx.from_account.currency.code if tx.from_account else main_currency.code,
+                        f"{tx.amount:.2f}",
+                        f"{signed_mc:.2f}",
+                        tx.reference or '',
+                    ])
+            return response
+
+        # Build structured tag reports
+        tag_reports = []
+        deviations = []
+        grand_income = Decimal('0')
+        grand_expense = Decimal('0')
+        total_tx_count = 0
+
+        global_monthly = {
+            m: {'month': m, 'name': name, 'short': short, 'income': Decimal('0'), 'expense': Decimal('0'), 'count': 0}
+            for m, name, short in self.MONTH_NAMES
+        }
+
+        for tag in tags_to_report:
+            tag_txs = txs_by_tag[tag.pk]
+            income_txs = []
+            expense_txs = []
+            sum_in = Decimal('0')
+            sum_out = Decimal('0')
+
+            monthly_buckets = {
+                m: {'month': m, 'name': name, 'short': short, 'income': Decimal('0'), 'expense': Decimal('0'), 'count': 0, 'in_count': 0, 'out_count': 0}
+                for m, name, short in self.MONTH_NAMES
+            }
+
+            for tx in tag_txs:
+                mc_raw = to_mc(tx)
+                mc_rounded = round(mc_raw, 2)
+                tx_entry = {
+                    'tx': tx,
+                    'mc_amount': mc_rounded,
+                    'month': tx.date.month,
+                }
+                mb = monthly_buckets[tx.date.month]
+                gb = global_monthly[tx.date.month]
+
+                if tx.transaction_type == '+':
+                    income_txs.append(tx_entry)
+                    sum_in += mc_raw
+                    mb['income'] += mc_raw
+                    mb['in_count'] += 1
+                    gb['income'] += mc_raw
+                else:
+                    expense_txs.append(tx_entry)
+                    sum_out += mc_raw
+                    mb['expense'] += mc_raw
+                    mb['out_count'] += 1
+                    gb['expense'] += mc_raw
+
+                mb['count'] += 1
+                gb['count'] += 1
+
+            total_in = round(sum_in, 2)
+            total_out = round(sum_out, 2)
+            net_flow = round(sum_in - sum_out, 2)
+            grand_income += sum_in
+            grand_expense += sum_out
+            tx_count = len(income_txs) + len(expense_txs)
+            total_tx_count += tx_count
+
+            # Relative deviation calculation
+            goal = Decimal(tag.month_goal or 0)
+            goal_dev_pct = None
+            over_goal = False
+            if mode == 'month' and goal > 0:
+                goal_dev_pct = round(((total_out - goal) / goal) * Decimal('100'), 1)
+                over_goal = total_out > goal
+
+            deviation_pct = None
+            baseline_avg = Decimal('0.00')
+            z_score = None
+            monthly_breakdown = []
+            tag_anomalies = []
+
+            if mode == 'month':
+                active_prev = [v for v in baseline_expense_by_tag[tag.pk].values() if v > 0]
+                if active_prev:
+                    baseline_avg, base_std = self._calc_stats(active_prev)
+                    if baseline_avg > 0:
+                        deviation_pct = round(((total_out - baseline_avg) / baseline_avg) * Decimal('100'), 1)
+                    if base_std > 0:
+                        z_score = round((total_out - baseline_avg) / base_std, 2)
+
+                level, label, badge_class = self._classify_deviation(
+                    deviation_pct if deviation_pct is not None else goal_dev_pct,
+                    z_score=z_score,
+                    over_goal=over_goal,
+                )
+
+                if level in ('high', 'moderate') and total_out > 0:
+                    deviations.append({
+                        'tag': tag,
+                        'period': f"{self.MONTH_NAMES[month - 1][1]} {year}",
+                        'spent': total_out,
+                        'baseline': baseline_avg if baseline_avg > 0 else goal,
+                        'baseline_label': 'Prom. 3 meses' if baseline_avg > 0 else 'Meta mensual',
+                        'pct': deviation_pct if deviation_pct is not None else goal_dev_pct,
+                        'z_score': z_score,
+                        'level': level,
+                        'label': label,
+                        'badge_class': badge_class,
+                    })
+            else:
+                # Yearly mode: evaluate active months against yearly mean & std dev
+                active_month_outs = [monthly_buckets[m]['expense'] for m in range(1, 13) if monthly_buckets[m]['expense'] > 0]
+                baseline_avg, year_std = self._calc_stats(active_month_outs)
+                max_dev_pct = None
+                max_z = None
+
+                for m in range(1, 13):
+                    mb = monthly_buckets[m]
+                    m_in = round(mb['income'], 2)
+                    m_out = round(mb['expense'], 2)
+                    m_net = round(mb['income'] - mb['expense'], 2)
+                    m_pct = None
+                    m_z = None
+                    m_over_goal = goal > 0 and m_out > goal
+
+                    if baseline_avg > 0 and m_out > 0:
+                        m_pct = round(((m_out - baseline_avg) / baseline_avg) * Decimal('100'), 1)
+                    if year_std > 0 and m_out > 0:
+                        m_z = round((m_out - baseline_avg) / year_std, 2)
+
+                    m_level, m_label, m_badge = self._classify_deviation(m_pct, z_score=m_z, over_goal=m_over_goal) if m_out > 0 else ('normal', '-', 'badge-ghost')
+
+                    if m_pct is not None and (max_dev_pct is None or m_pct > max_dev_pct):
+                        max_dev_pct = m_pct
+                    if m_z is not None and (max_z is None or m_z > max_z):
+                        max_z = m_z
+
+                    if m_level in ('high', 'moderate') and m_out > 0:
+                        anom = {
+                            'tag': tag,
+                            'period': f"{mb['name']} {year}",
+                            'month': m,
+                            'spent': m_out,
+                            'baseline': baseline_avg if baseline_avg > 0 else goal,
+                            'baseline_label': 'Prom. mensual anual' if baseline_avg > 0 else 'Meta mensual',
+                            'pct': m_pct if m_pct is not None else (round(((m_out - goal) / goal) * Decimal('100'), 1) if goal > 0 else None),
+                            'z_score': m_z,
+                            'level': m_level,
+                            'label': m_label,
+                            'badge_class': m_badge,
+                        }
+                        tag_anomalies.append(anom)
+                        deviations.append(anom)
+
+                    monthly_breakdown.append({
+                        'month': m,
+                        'name': mb['name'],
+                        'short': mb['short'],
+                        'income': m_in,
+                        'expense': m_out,
+                        'net_flow': m_net,
+                        'count': mb['count'],
+                        'in_count': mb['in_count'],
+                        'out_count': mb['out_count'],
+                        'dev_pct': m_pct,
+                        'z_score': m_z,
+                        'level': m_level,
+                        'label': m_label,
+                        'badge_class': m_badge,
+                    })
+
+                deviation_pct = max_dev_pct
+                z_score = max_z
+                level = 'high' if any(a['level'] == 'high' for a in tag_anomalies) else ('moderate' if tag_anomalies else 'normal')
+                label = 'Con Picos' if level == 'high' else ('Moderada' if level == 'moderate' else 'Estable')
+                badge_class = 'badge-error' if level == 'high' else ('badge-warning' if level == 'moderate' else 'badge-ghost')
+
+            if tx_type_filter == '+':
+                visible_in, visible_out = income_txs, []
+            elif tx_type_filter == '-':
+                visible_in, visible_out = [], expense_txs
+            else:
+                visible_in, visible_out = income_txs, expense_txs
+
+            tag_reports.append({
+                'tag': tag,
+                'income_txs': visible_in,
+                'expense_txs': visible_out,
+                'total_in': total_in,
+                'total_out': total_out,
+                'net_flow': net_flow,
+                'tx_count': tx_count,
+                'goal': round(goal, 2),
+                'goal_dev_pct': goal_dev_pct,
+                'over_goal': over_goal,
+                'baseline_avg': baseline_avg,
+                'deviation_pct': deviation_pct,
+                'z_score': z_score,
+                'dev_level': level,
+                'dev_label': label,
+                'dev_badge_class': badge_class,
+                'monthly_breakdown': monthly_breakdown,
+                'anomalies': tag_anomalies,
+            })
+
+        # Sort tags with activity first (by total volume descending)
+        tag_reports.sort(key=lambda r: (r['tx_count'] > 0, r['total_out'] + r['total_in'], r['tag'].name.lower()), reverse=True)
+        # Sort deviations by severity then % descending
+        deviations.sort(key=lambda d: (d['level'] == 'high', float(d['pct'] or 0)), reverse=True)
+
+        # Global monthly summary (for yearly mode)
+        global_monthly_summary = []
+        active_global_outs = [global_monthly[m]['expense'] for m in range(1, 13) if global_monthly[m]['expense'] > 0]
+        global_out_mean, global_out_std = self._calc_stats(active_global_outs)
+        for m in range(1, 13):
+            gb = global_monthly[m]
+            g_in = round(gb['income'], 2)
+            g_out = round(gb['expense'], 2)
+            g_net = round(gb['income'] - gb['expense'], 2)
+            g_pct = round(((g_out - global_out_mean) / global_out_mean) * Decimal('100'), 1) if (global_out_mean > 0 and g_out > 0) else None
+            g_z = round((g_out - global_out_mean) / global_out_std, 2) if (global_out_std > 0 and g_out > 0) else None
+            g_level, g_label, g_badge = self._classify_deviation(g_pct, z_score=g_z) if g_out > 0 else ('normal', '-', 'badge-ghost')
+            global_monthly_summary.append({
+                'month': m,
+                'name': gb['name'],
+                'short': gb['short'],
+                'income': g_in,
+                'expense': g_out,
+                'net_flow': g_net,
+                'count': gb['count'],
+                'dev_pct': g_pct,
+                'z_score': g_z,
+                'level': g_level,
+                'label': g_label,
+                'badge_class': g_badge,
+            })
+
+        grand_in_r = round(grand_income, 2)
+        grand_out_r = round(grand_expense, 2)
+        grand_net_r = round(grand_income - grand_expense, 2)
+        active_tags_count = sum(1 for r in tag_reports if r['tx_count'] > 0)
+
+        # Chart.js JSON payload (safe via Django's json_script filter)
+        active_reports = [r for r in tag_reports if r['tx_count'] > 0]
+        chart_data = {
+            'mode': mode,
+            'currency': main_currency.code,
+            'tag_labels': [r['tag'].name for r in active_reports],
+            'tag_incomes': [float(r['total_in']) for r in active_reports],
+            'tag_expenses': [float(r['total_out']) for r in active_reports],
+            'tag_net_flows': [float(r['net_flow']) for r in active_reports],
+            'tag_deviations': [float(r['deviation_pct']) if r['deviation_pct'] is not None else 0.0 for r in active_reports],
+            'month_labels': [m['short'] for m in global_monthly_summary],
+            'month_incomes': [float(m['income']) for m in global_monthly_summary],
+            'month_expenses': [float(m['expense']) for m in global_monthly_summary],
+            'month_net_flows': [float(m['net_flow']) for m in global_monthly_summary],
+            'month_avg_expense': float(global_out_mean),
+            'month_dev_pcts': [float(m['dev_pct']) if m['dev_pct'] is not None else 0.0 for m in global_monthly_summary],
+        }
+
+        context = {
+            'mode': mode,
+            'year': year,
+            'month': month,
+            'month_name': self.MONTH_NAMES[month - 1][1],
+            'months': self.MONTH_NAMES,
+            'available_years': available_years,
+            'all_tags': all_user_tags,
+            'selected_tag_id': selected_tag_id,
+            'tx_type_filter': tx_type_filter,
+            'include_internal': include_internal,
+            'main_currency': main_currency,
+            'tag_reports': tag_reports,
+            'deviations': deviations,
+            'global_monthly_summary': global_monthly_summary,
+            'global_out_mean': global_out_mean,
+            'grand_income': grand_in_r,
+            'grand_expense': grand_out_r,
+            'grand_net_flow': grand_net_r,
+            'total_tx_count': total_tx_count,
+            'active_tags_count': active_tags_count,
+            'total_tags_count': len(tags_to_report),
+            'chart_data': chart_data,
+        }
+        return render(request, self.template_name, context)

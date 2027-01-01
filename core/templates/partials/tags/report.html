@@ -1,0 +1,697 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.2.1/dist/chart.umd.min.js"></script>
+<style>
+  @media print {
+    nav, footer, .no-print { display: none !important; }
+    body, .glass-card { background: #fff !important; color: #000 !important; box-shadow: none !important; }
+    .collapse-content { display: block !important; max-height: none !important; visibility: visible !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6 py-4">
+  <!-- Header Toolbar -->
+  <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
+    <div class="space-y-1 text-center lg:text-left">
+      <a href="{% url 'tag_list' %}" class="btn btn-ghost btn-sm rounded-xl gap-2 text-gray-400 hover:text-white border border-white/10 mb-1 no-print">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+        Tags
+      </a>
+      <h1 class="text-3xl font-extrabold text-white tracking-wide">
+        Reporte de Flujo por Tag
+      </h1>
+      <p class="text-xs text-gray-400">
+        {% if mode == 'month' %}
+          Detalle mensual: <span class="text-white font-semibold">{{month_name}} {{year}}</span>
+        {% else %}
+          Detalle anual desglosado por mes: <span class="text-white font-semibold">{{year}}</span>
+        {% endif %}
+        · Moneda base: <span class="text-primary font-mono font-semibold">{{main_currency.code}}</span>
+        · {% if include_internal %}Incluye transferencias internas{% else %}Solo operaciones externas (efectivas){% endif %}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 justify-center no-print">
+      <a href="?mode={{mode}}&year={{year}}&month={{month}}&tag={{selected_tag_id}}&type={{tx_type_filter}}{% if include_internal %}&include_internal=on{% endif %}&format=csv"
+         class="btn btn-sm btn-outline border-success/40 text-success hover:bg-success/20 rounded-xl gap-1.5 font-semibold">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+        CSV
+      </a>
+      <button type="button" onclick="window.print()" class="btn btn-sm btn-ghost border border-white/10 rounded-xl gap-1.5 text-gray-300 hover:text-white">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+        Imprimir / PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Interactive Filters -->
+  <form method="get" action="{% url 'tag_cash_flow_report' %}" class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl no-print">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+      <div>
+        <label for="mode" class="label text-[10px] uppercase font-semibold text-gray-400 py-1">Período</label>
+        <select name="mode" id="mode" onchange="toggleMonthField()" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+          <option value="month" {% if mode == 'month' %}selected{% endif %}>Mensual</option>
+          <option value="year" {% if mode == 'year' %}selected{% endif %}>Anual (por mes)</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="year" class="label text-[10px] uppercase font-semibold text-gray-400 py-1">Año</label>
+        <select name="year" id="year" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white font-mono">
+          {% for y in available_years %}
+          <option value="{{y}}" {% if y == year %}selected{% endif %}>{{y}}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div id="month-filter-wrap" class="{% if mode == 'year' %}opacity-40 pointer-events-none{% endif %}">
+        <label for="month" class="label text-[10px] uppercase font-semibold text-gray-400 py-1">Mes</label>
+        <select name="month" id="month" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+          {% for m_num, m_name, m_short in months %}
+          <option value="{{m_num}}" {% if m_num == month %}selected{% endif %}>{{m_name}}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="tag" class="label text-[10px] uppercase font-semibold text-gray-400 py-1">Etiqueta (Tag)</label>
+        <select name="tag" id="tag" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+          <option value="">Todas las etiquetas ({{all_tags|length}})</option>
+          {% for t in all_tags %}
+          <option value="{{t.pk}}" {% if t.pk|stringformat:"s" == selected_tag_id %}selected{% endif %}>{{t.name}}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="type" class="label text-[10px] uppercase font-semibold text-gray-400 py-1">Tipo</label>
+        <select name="type" id="type" class="select select-bordered select-sm w-full rounded-xl bg-base-100/50 text-white">
+          <option value="all" {% if tx_type_filter == 'all' %}selected{% endif %}>Entradas y Salidas</option>
+          <option value="+" {% if tx_type_filter == '+' %}selected{% endif %}>Solo Entradas (+)</option>
+          <option value="-" {% if tx_type_filter == '-' %}selected{% endif %}>Solo Salidas (-)</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <label class="cursor-pointer flex items-center gap-2 text-xs text-gray-300">
+          <input type="checkbox" name="include_internal" class="checkbox checkbox-xs checkbox-primary rounded" {% if include_internal %}checked{% endif %}>
+          Incluir internas
+        </label>
+        <button type="submit" class="btn btn-sm btn-primary rounded-xl w-full font-semibold shadow-md">
+          Generar Reporte
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- KPI Summary Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Total Entradas (+)</span>
+      <p class="text-xl font-extrabold text-success font-mono mt-1">{{main_currency.code}} {{grand_income|floatformat:2}}</p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Total Salidas (-)</span>
+      <p class="text-xl font-extrabold text-error font-mono mt-1">{{main_currency.code}} {{grand_expense|floatformat:2}}</p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Flujo de Caja Neto</span>
+      <p class="text-xl font-extrabold font-mono mt-1 {% if grand_net_flow >= 0 %}text-success{% else %}text-error{% endif %}">
+        {% if grand_net_flow > 0 %}+{% endif %}{{main_currency.code}} {{grand_net_flow|floatformat:2}}
+      </p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Tags con Movimiento</span>
+      <p class="text-xl font-extrabold text-white font-mono mt-1">{{active_tags_count}} <span class="text-xs text-gray-400 font-normal">/ {{total_tags_count}} ({{total_tx_count}} txs)</span></p>
+    </div>
+    <div class="card glass-card rounded-2xl p-4 border border-white/10 col-span-2 lg:col-span-1">
+      <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Desviaciones Detectadas</span>
+      <p class="text-xl font-extrabold font-mono mt-1 {% if deviations %}text-warning{% else %}text-success{% endif %}">
+        {{deviations|length}}
+      </p>
+    </div>
+  </div>
+
+  <!-- Charts Section -->
+  {% if total_tx_count > 0 %}
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl lg:col-span-2">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">
+          {% if mode == 'year' %}Evolución Mensual ({{year}}){% else %}Entradas vs. Salidas por Tag{% endif %}
+        </h2>
+        <span class="text-[10px] text-gray-400 font-mono">{{main_currency.code}}</span>
+      </div>
+      <div class="h-72 relative">
+        <canvas id="primaryChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide">
+          {% if mode == 'year' %}Desviación Mensual vs. Promedio{% else %}Distribución de Salidas{% endif %}
+        </h2>
+        <span class="text-[10px] text-gray-400 font-mono">{% if mode == 'year' %}%{% else %}{{main_currency.code}}{% endif %}</span>
+      </div>
+      <div class="h-72 relative">
+        <canvas id="secondaryChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-bold text-white uppercase tracking-wide">Flujo de Caja Neto por Tag</h2>
+      <span class="text-[10px] text-gray-400 font-mono">Verde = entrada neta · Rojo = salida neta ({{main_currency.code}})</span>
+    </div>
+    <div class="h-64 relative">
+      <canvas id="netFlowChart"></canvas>
+    </div>
+  </div>
+  {% else %}
+  <div class="card glass-card rounded-3xl p-10 border border-white/10 text-center space-y-2">
+    <p class="text-lg font-bold text-white">Sin transacciones para el período seleccionado</p>
+    <p class="text-xs text-gray-400">Prueba cambiando el mes, el año o habilitando transferencias internas.</p>
+  </div>
+  {% endif %}
+
+  <!-- Relative Deviations Panel -->
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+      <div>
+        <h2 class="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
+          <svg class="w-4 h-4 text-warning" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+          Desviaciones Relativas Detectadas
+        </h2>
+        <p class="text-[11px] text-gray-400">
+          {% if mode == 'month' %}
+            Comparación de salidas del mes frente al promedio de los 3 meses activos anteriores o la meta mensual (alerta ≥ +25%, alta ≥ +50% o z ≥ 1.5).
+          {% else %}
+            Meses atípicos comparados contra el promedio mensual del año por etiqueta (alerta ≥ +25%, alta ≥ +50% o z ≥ 1.5).
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    {% if deviations %}
+    <div class="overflow-x-auto">
+      <table class="table table-xs w-full text-center font-mono">
+        <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
+          <tr>
+            <th class="text-left">Tag</th>
+            <th>Período</th>
+            <th class="text-right">Gastado ({{main_currency.code}})</th>
+            <th class="text-right">Referencia</th>
+            <th class="text-right">Desviación %</th>
+            <th class="text-right">Z-Score</th>
+            <th>Nivel</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-xs">
+          {% for d in deviations %}
+          <tr class="hover:bg-base-100/30">
+            <td class="text-left font-bold text-white font-sans">{{d.tag.name}}</td>
+            <td class="text-gray-300 font-sans">{{d.period}}</td>
+            <td class="text-right text-error font-bold">{{d.spent|floatformat:2}}</td>
+            <td class="text-right text-gray-300">{{d.baseline|floatformat:2}} <span class="text-[10px] text-gray-500 font-sans">({{d.baseline_label}})</span></td>
+            <td class="text-right font-bold {% if d.level == 'high' %}text-error{% else %}text-warning{% endif %}">
+              {% if d.pct is not None %}{% if d.pct > 0 %}+{% endif %}{{d.pct}}%{% else %}-{% endif %}
+            </td>
+            <td class="text-right text-gray-300">{% if d.z_score is not None %}{{d.z_score}}{% else %}-{% endif %}</td>
+            <td><span class="badge badge-xs {{d.badge_class}} font-sans">{{d.label}}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-3 rounded-2xl bg-success/10 border border-success/20 text-xs text-success">
+      No se detectaron desviaciones relativas significativas en este período.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Global Monthly Summary Table (Yearly Mode) -->
+  {% if mode == 'year' %}
+  <div class="card glass-card rounded-3xl p-5 border border-white/10 shadow-xl">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+      <h2 class="text-sm font-bold text-white uppercase tracking-wide">Resumen Consolidado por Mes ({{year}})</h2>
+      <span class="text-[11px] text-gray-400 font-mono">Prom. salida mensual: {{main_currency.code}} {{global_out_mean|floatformat:2}}</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table table-xs w-full text-center font-mono">
+        <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
+          <tr>
+            <th class="text-left">Mes</th>
+            <th class="text-right">Entradas (+)</th>
+            <th class="text-right">Salidas (-)</th>
+            <th class="text-right">Flujo Neto</th>
+            <th>Txs</th>
+            <th class="text-right">Desv. Salidas</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-xs">
+          {% for gm in global_monthly_summary %}
+          <tr class="hover:bg-base-100/30 {% if gm.count == 0 %}opacity-45{% endif %}">
+            <td class="text-left font-bold text-white font-sans">{{gm.name}}</td>
+            <td class="text-right text-success">{{gm.income|floatformat:2}}</td>
+            <td class="text-right text-error">{{gm.expense|floatformat:2}}</td>
+            <td class="text-right font-bold {% if gm.net_flow >= 0 %}text-success{% else %}text-error{% endif %}">
+              {% if gm.net_flow > 0 %}+{% endif %}{{gm.net_flow|floatformat:2}}
+            </td>
+            <td class="text-gray-400">{{gm.count}}</td>
+            <td class="text-right {% if gm.level == 'high' %}text-error font-bold{% elif gm.level == 'moderate' %}text-warning font-bold{% elif gm.level == 'favorable' %}text-success{% else %}text-gray-400{% endif %}">
+              {% if gm.dev_pct is not None %}{% if gm.dev_pct > 0 %}+{% endif %}{{gm.dev_pct}}%{% else %}-{% endif %}
+            </td>
+            <td>{% if gm.count > 0 %}<span class="badge badge-xs {{gm.badge_class}} font-sans">{{gm.label}}</span>{% else %}-{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="border-t border-white/15 font-bold text-white text-xs">
+          <tr>
+            <td class="text-left font-sans">TOTAL {{year}}</td>
+            <td class="text-right text-success">{{grand_income|floatformat:2}}</td>
+            <td class="text-right text-error">{{grand_expense|floatformat:2}}</td>
+            <td class="text-right {% if grand_net_flow >= 0 %}text-success{% else %}text-error{% endif %}">
+              {% if grand_net_flow > 0 %}+{% endif %}{{grand_net_flow|floatformat:2}}
+            </td>
+            <td>{{total_tx_count}}</td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Detailed Tag Breakdown Section -->
+  <div class="space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <h2 class="text-lg font-extrabold text-white tracking-wide">Detalle por Etiqueta Declarada</h2>
+      <div class="flex flex-wrap items-center gap-2 no-print">
+        <input type="text" id="tag-search" oninput="filterTagCards()" placeholder="Buscar tag o descripción..." class="input input-bordered input-xs rounded-xl bg-base-100/50 text-white w-56">
+        <button type="button" onclick="toggleAllTags(true)" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">Expandir todo</button>
+        <button type="button" onclick="toggleAllTags(false)" class="btn btn-xs btn-ghost border border-white/10 rounded-xl">Colapsar todo</button>
+      </div>
+    </div>
+
+    {% for rep in tag_reports %}
+    <div class="collapse collapse-arrow glass-card rounded-2xl border border-white/10 tag-report-card"
+         data-tag-name="{{rep.tag.name|lower}}"
+         data-has-tx="{% if rep.tx_count > 0 %}1{% else %}0{% endif %}">
+      <input type="checkbox" class="tag-collapse-toggle" {% if selected_tag_id or forloop.counter <= 3 and rep.tx_count > 0 %}checked{% endif %}>
+      <div class="collapse-title pr-10">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-sm font-extrabold text-white">{{rep.tag.name}}</span>
+            <span class="badge badge-xs badge-ghost font-mono">{{rep.tx_count}} txs</span>
+            {% if rep.tx_count > 0 %}
+            <span class="badge badge-xs {{rep.dev_badge_class}}">
+              {{rep.dev_label}}{% if rep.deviation_pct is not None %} ({% if rep.deviation_pct > 0 %}+{% endif %}{{rep.deviation_pct}}%){% endif %}
+            </span>
+            {% endif %}
+            {% if rep.goal > 0 %}
+            <span class="text-[10px] text-gray-400 font-mono">Meta: {{main_currency.code}} {{rep.goal|floatformat:2}}</span>
+            {% endif %}
+          </div>
+
+          <div class="flex items-center gap-4 text-xs font-mono">
+            <span class="text-success">+{{rep.total_in|floatformat:2}}</span>
+            <span class="text-error">-{{rep.total_out|floatformat:2}}</span>
+            <span class="font-extrabold px-2 py-0.5 rounded-lg bg-base-200/60 border border-white/10 {% if rep.net_flow >= 0 %}text-success{% else %}text-error{% endif %}">
+              Flujo: {% if rep.net_flow > 0 %}+{% endif %}{{rep.net_flow|floatformat:2}}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="collapse-content space-y-4 pt-1">
+        {% if rep.tx_count == 0 %}
+        <p class="text-xs text-gray-400 italic py-2">Sin movimientos registrados para esta etiqueta en el período seleccionado.</p>
+        {% else %}
+          <!-- Per-Tag Monthly Breakdown (Yearly Mode) -->
+          {% if mode == 'year' %}
+          <div class="bg-base-200/30 rounded-2xl p-3 border border-white/5 overflow-x-auto">
+            <p class="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-2">
+              Desglose Mensual — Promedio salida mensual: <span class="text-white font-mono">{{main_currency.code}} {{rep.baseline_avg|floatformat:2}}</span>
+            </p>
+            <table class="table table-xs w-full text-center font-mono">
+              <thead class="text-gray-400 border-b border-white/10 text-[10px] uppercase font-sans">
+                <tr>
+                  <th class="text-left">Mes</th>
+                  <th class="text-right">Entradas</th>
+                  <th class="text-right">Salidas</th>
+                  <th class="text-right">Flujo Neto</th>
+                  <th>Txs</th>
+                  <th class="text-right">Desv. %</th>
+                  <th>Alerta</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5 text-[11px]">
+                {% for mb in rep.monthly_breakdown %}
+                {% if mb.count > 0 %}
+                <tr class="hover:bg-base-100/20">
+                  <td class="text-left text-white font-sans font-semibold">{{mb.name}}</td>
+                  <td class="text-right text-success">{{mb.income|floatformat:2}}</td>
+                  <td class="text-right text-error">{{mb.expense|floatformat:2}}</td>
+                  <td class="text-right font-bold {% if mb.net_flow >= 0 %}text-success{% else %}text-error{% endif %}">
+                    {% if mb.net_flow > 0 %}+{% endif %}{{mb.net_flow|floatformat:2}}
+                  </td>
+                  <td class="text-gray-400">{{mb.count}}</td>
+                  <td class="text-right {% if mb.level == 'high' %}text-error font-bold{% elif mb.level == 'moderate' %}text-warning font-bold{% elif mb.level == 'favorable' %}text-success{% else %}text-gray-400{% endif %}">
+                    {% if mb.dev_pct is not None %}{% if mb.dev_pct > 0 %}+{% endif %}{{mb.dev_pct}}%{% else %}-{% endif %}
+                  </td>
+                  <td><span class="badge badge-xs {{mb.badge_class}} font-sans">{{mb.label}}</span></td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endif %}
+
+          <!-- Income & Expense Transactions Side-by-Side -->
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {% if tx_type_filter != '-' %}
+            <div class="bg-base-200/20 rounded-2xl p-3 border border-success/15 space-y-2">
+              <div class="flex items-center justify-between border-b border-white/5 pb-1.5">
+                <h3 class="text-xs font-bold text-success uppercase tracking-wide">Entradas (+) · {{rep.income_txs|length}}</h3>
+                <span class="font-mono text-xs font-bold text-success">+{{main_currency.code}} {{rep.total_in|floatformat:2}}</span>
+              </div>
+              {% if rep.income_txs %}
+              <div class="overflow-x-auto max-h-72">
+                <table class="table table-xs w-full font-mono">
+                  <thead class="text-gray-400 text-[10px] uppercase font-sans sticky top-0 bg-base-200/90">
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Cuenta / Desc.</th>
+                      <th class="text-right">Orig.</th>
+                      <th class="text-right">{{main_currency.code}}</th>
+                      <th>Ref.</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-white/5 text-[11px]">
+                    {% for item in rep.income_txs %}
+                    <tr class="hover:bg-base-100/20 tx-row">
+                      <td class="whitespace-nowrap text-gray-300">{{item.tx.date|date:"Y-m-d"}}</td>
+                      <td class="font-sans max-w-[180px] truncate" title="{{item.tx.from_account.name}} — {{item.tx.description|default:''}}">
+                        <span class="text-primary font-semibold">{{item.tx.from_account.name|default:'-'}}</span>
+                        <span class="text-gray-400 block text-[10px] truncate">{{item.tx.description|default:'-'}}</span>
+                      </td>
+                      <td class="text-right text-gray-400 whitespace-nowrap">{{item.tx.from_account.currency.code|default:main_currency.code}} {{item.tx.amount}}</td>
+                      <td class="text-right text-success font-bold whitespace-nowrap">+{{item.mc_amount|floatformat:2}}</td>
+                      <td>
+                        <button type="button" hx-get="{% url 'transaction_detail' pk=item.tx.pk %}" hx-target="#transaction_detail_modal_container" class="btn btn-xs btn-ghost text-info px-1 font-mono no-print">
+                          {{item.tx.reference|default:'Ver'}}
+                        </button>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% else %}
+              <p class="text-[11px] text-gray-500 italic py-2">Sin entradas en este período.</p>
+              {% endif %}
+            </div>
+            {% endif %}
+
+            {% if tx_type_filter != '+' %}
+            <div class="bg-base-200/20 rounded-2xl p-3 border border-error/15 space-y-2">
+              <div class="flex items-center justify-between border-b border-white/5 pb-1.5">
+                <h3 class="text-xs font-bold text-error uppercase tracking-wide">Salidas (-) · {{rep.expense_txs|length}}</h3>
+                <span class="font-mono text-xs font-bold text-error">-{{main_currency.code}} {{rep.total_out|floatformat:2}}</span>
+              </div>
+              {% if rep.expense_txs %}
+              <div class="overflow-x-auto max-h-72">
+                <table class="table table-xs w-full font-mono">
+                  <thead class="text-gray-400 text-[10px] uppercase font-sans sticky top-0 bg-base-200/90">
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Cuenta / Desc.</th>
+                      <th class="text-right">Orig.</th>
+                      <th class="text-right">{{main_currency.code}}</th>
+                      <th>Ref.</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-white/5 text-[11px]">
+                    {% for item in rep.expense_txs %}
+                    <tr class="hover:bg-base-100/20 tx-row">
+                      <td class="whitespace-nowrap text-gray-300">{{item.tx.date|date:"Y-m-d"}}</td>
+                      <td class="font-sans max-w-[180px] truncate" title="{{item.tx.from_account.name}} — {{item.tx.description|default:''}}">
+                        <span class="text-primary font-semibold">{{item.tx.from_account.name|default:'-'}}</span>
+                        <span class="text-gray-400 block text-[10px] truncate">{{item.tx.description|default:'-'}}</span>
+                      </td>
+                      <td class="text-right text-gray-400 whitespace-nowrap">{{item.tx.from_account.currency.code|default:main_currency.code}} {{item.tx.amount}}</td>
+                      <td class="text-right text-error font-bold whitespace-nowrap">-{{item.mc_amount|floatformat:2}}</td>
+                      <td>
+                        <button type="button" hx-get="{% url 'transaction_detail' pk=item.tx.pk %}" hx-target="#transaction_detail_modal_container" class="btn btn-xs btn-ghost text-info px-1 font-mono no-print">
+                          {{item.tx.reference|default:'Ver'}}
+                        </button>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% else %}
+              <p class="text-[11px] text-gray-500 italic py-2">Sin salidas en este período.</p>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}
+    <div class="card glass-card rounded-2xl p-6 text-center text-sm text-gray-400">
+      No tienes etiquetas declaradas aún.
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Dynamic Transaction Detail Modal Container -->
+<div id="transaction_detail_modal_container"></div>
+
+{{ chart_data|json_script:"tag-report-data" }}
+
+<script>
+  function toggleMonthField() {
+    const mode = document.getElementById('mode').value;
+    const wrap = document.getElementById('month-filter-wrap');
+    if (mode === 'year') {
+      wrap.classList.add('opacity-40', 'pointer-events-none');
+    } else {
+      wrap.classList.remove('opacity-40', 'pointer-events-none');
+    }
+  }
+
+  function toggleAllTags(expand) {
+    document.querySelectorAll('.tag-collapse-toggle').forEach(cb => {
+      cb.checked = expand;
+    });
+  }
+
+  function filterTagCards() {
+    const q = (document.getElementById('tag-search').value || '').toLowerCase().trim();
+    document.querySelectorAll('.tag-report-card').forEach(card => {
+      if (!q) {
+        card.classList.remove('hidden');
+        return;
+      }
+      const tagName = card.dataset.tagName || '';
+      const text = card.innerText.toLowerCase();
+      if (tagName.includes(q) || text.includes(q)) {
+        card.classList.remove('hidden');
+      } else {
+        card.classList.add('hidden');
+      }
+    });
+  }
+
+  (function initCharts() {
+    const dataEl = document.getElementById('tag-report-data');
+    if (!dataEl) return;
+    const d = JSON.parse(dataEl.textContent);
+    const gridColor = 'rgba(255,255,255,0.06)';
+    const textColor = '#9ca3af';
+
+    const primaryCanvas = document.getElementById('primaryChart');
+    if (primaryCanvas) {
+      if (d.mode === 'year') {
+        new Chart(primaryCanvas, {
+          data: {
+            labels: d.month_labels,
+            datasets: [
+              {
+                type: 'bar',
+                label: 'Entradas (+)',
+                data: d.month_incomes,
+                backgroundColor: 'rgba(34, 197, 94, 0.7)',
+                borderRadius: 6,
+              },
+              {
+                type: 'bar',
+                label: 'Salidas (-)',
+                data: d.month_expenses,
+                backgroundColor: 'rgba(239, 68, 68, 0.7)',
+                borderRadius: 6,
+              },
+              {
+                type: 'line',
+                label: 'Flujo Neto',
+                data: d.month_net_flows,
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                borderWidth: 2,
+                tension: 0.3,
+                fill: false,
+              },
+              {
+                type: 'line',
+                label: 'Prom. Salidas',
+                data: d.month_labels.map(() => d.month_avg_expense),
+                borderColor: '#f59e0b',
+                borderDash: [5, 5],
+                borderWidth: 1.5,
+                pointRadius: 0,
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { labels: { color: textColor, font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: textColor }, grid: { color: gridColor } },
+              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+            }
+          }
+        });
+      } else {
+        new Chart(primaryCanvas, {
+          type: 'bar',
+          data: {
+            labels: d.tag_labels,
+            datasets: [
+              {
+                label: 'Entradas (+)',
+                data: d.tag_incomes,
+                backgroundColor: 'rgba(34, 197, 94, 0.75)',
+                borderRadius: 6,
+              },
+              {
+                label: 'Salidas (-)',
+                data: d.tag_expenses,
+                backgroundColor: 'rgba(239, 68, 68, 0.75)',
+                borderRadius: 6,
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { labels: { color: textColor, font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: textColor, maxRotation: 45 }, grid: { color: gridColor } },
+              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+            }
+          }
+        });
+      }
+    }
+
+    const secondaryCanvas = document.getElementById('secondaryChart');
+    if (secondaryCanvas) {
+      if (d.mode === 'year') {
+        new Chart(secondaryCanvas, {
+          type: 'bar',
+          data: {
+            labels: d.month_labels,
+            datasets: [{
+              label: 'Desviación % vs promedio',
+              data: d.month_dev_pcts,
+              backgroundColor: d.month_dev_pcts.map(v => v >= 50 ? 'rgba(239,68,68,0.85)' : v >= 25 ? 'rgba(245,158,11,0.85)' : v <= -25 ? 'rgba(34,197,94,0.85)' : 'rgba(148,163,184,0.5)'),
+              borderRadius: 6,
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: textColor }, grid: { color: gridColor } },
+              y: { ticks: { color: textColor, callback: v => v + '%' }, grid: { color: gridColor } }
+            }
+          }
+        });
+      } else {
+        const expLabels = [];
+        const expVals = [];
+        d.tag_labels.forEach((lbl, i) => {
+          if (d.tag_expenses[i] > 0) {
+            expLabels.push(lbl);
+            expVals.push(d.tag_expenses[i]);
+          }
+        });
+        const palette = [
+          '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16',
+          '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#6366f1',
+          '#8b5cf6', '#ec4899'
+        ];
+        new Chart(secondaryCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: expLabels,
+            datasets: [{
+              data: expVals,
+              backgroundColor: expLabels.map((_, i) => palette[i % palette.length]),
+              borderWidth: 1,
+              borderColor: 'rgba(15,23,42,0.8)',
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { color: textColor, font: { size: 10 }, boxWidth: 12 } } }
+          }
+        });
+      }
+    }
+
+    const netCanvas = document.getElementById('netFlowChart');
+    if (netCanvas) {
+      new Chart(netCanvas, {
+        type: 'bar',
+        data: {
+          labels: d.tag_labels,
+          datasets: [{
+            label: `Flujo Neto (${d.currency})`,
+            data: d.tag_net_flows,
+            backgroundColor: d.tag_net_flows.map(v => v >= 0 ? 'rgba(34,197,94,0.8)' : 'rgba(239,68,68,0.8)'),
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { color: gridColor } },
+            y: { ticks: { color: textColor, font: { size: 11 } }, grid: { color: gridColor } }
+          }
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}
