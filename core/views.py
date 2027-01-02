@@ -1065,10 +1065,10 @@ class TransactionCreation(LoginRequiredMixin, FormView):
 
                 if(form.data.get('tag')):
                     tag_obj = get_object_or_404(Tag, pk=form.data['tag'], user=self.request.user)
-                    tag, _ = MoneyTag.objects.get_or_create(tag=tag_obj, account=account)
+                    tag, _ = MoneyTag.objects.get_or_create(tag=tag_obj, account=account, defaults={'amount': Decimal('0.00')})
 
                     if form.data['transaction_type'] == '+':
-                        tag.amount += Decimal(amount)
+                        tag.amount = Decimal(str(tag.amount or 0)) + Decimal(amount)
                         tag.save()
                     else:
                         self.update_tags_and_accounts(amount, account, tag)
@@ -2631,13 +2631,35 @@ class TransferCreationView(TransactionCreation):
                 deduce_tag_id = request.POST.get('deduce_from_tag')
                 if deduce_tag_id and deduce_tag_id != '':
                     get_object_or_404(Tag, pk=deduce_tag_id, user=request.user)
-                base_amount = Decimal(request.POST.get('amount'))
+
+                raw_amount = (request.POST.get('amount') or '').strip()
+                if not raw_amount:
+                    raise ValueError("Sent amount is required.")
+                try:
+                    base_amount = Decimal(raw_amount)
+                except Exception:
+                    raise ValueError("Sent amount must be a valid number.")
+                if base_amount <= 0:
+                    raise ValueError("Sent amount must be greater than zero.")
+
                 base_amount_converted = convert_all(
                     [{'total': base_amount, 'currency': from_account.currency.pk}],
                     to_account.currency.pk
                 )
-                received_amount = Decimal(request.POST.get('received_amount', 0))
-                transformed_received =  round(received_amount * base_amount / base_amount_converted, 2)
+                if not base_amount_converted or base_amount_converted <= 0:
+                    raise ValueError("Could not convert the sent amount to the destination currency (converted amount is zero).")
+
+                raw_received = (request.POST.get('received_amount') or '').strip()
+                if not raw_received:
+                    raise ValueError("Received amount is required.")
+                try:
+                    received_amount = Decimal(raw_received)
+                except Exception:
+                    raise ValueError("Received amount must be a valid number.")
+                if received_amount <= 0:
+                    raise ValueError("Received amount must be greater than zero.")
+
+                transformed_received = round(received_amount * base_amount / base_amount_converted, 2)
                 
                 fee = round(base_amount - transformed_received, 2)
 
@@ -2647,10 +2669,16 @@ class TransferCreationView(TransactionCreation):
                 pctg = round(fee / base_amount * 100, 2)
                 date = datetime.datetime.now()
 
+                def _format_form_errors(errors):
+                    parts = []
+                    for field, msgs in errors.items():
+                        parts.append(f"{field}: {', '.join(str(m) for m in msgs)}")
+                    return "; ".join(parts)
+
                 receive_transaction = TransactionForm({
                     'description': request.POST.get('description'),
                     'reference': request.POST.get('reference'),
-                    'amount': received_amount if fee >= 0 else round(received_amount - fee_converted, 2),
+                    'amount': round(received_amount, 2) if fee >= 0 else round(received_amount - fee_converted, 2),
                     'transaction_type': '+',
                     'from_account': to_account.pk,
                     'internal': True,
@@ -2662,8 +2690,7 @@ class TransferCreationView(TransactionCreation):
                 if(receive_transaction.is_valid()):
                     self.form_valid(receive_transaction, to_account.pk)
                 else:
-                    print(receive_transaction.errors)
-                    raise Exception("The transference is invalid.")
+                    raise ValueError(f"Receive transaction invalid: {_format_form_errors(receive_transaction.errors)}")
                 
                 send_transaction = TransactionForm({
                     'description': request.POST.get('description'),
@@ -2674,18 +2701,13 @@ class TransferCreationView(TransactionCreation):
                     'internal': True,
                     'hold': False,
                     'tag': request.POST.get('tag') if request.POST.get('tag') and request.POST.get('tag') != '' else None,
-                    'voucher': request.POST.get('voucher'),
                     'date': date,
-                })
+                }, request.FILES)
 
                 if(send_transaction.is_valid()):
                     self.form_valid(send_transaction, from_account.pk)
                 else:
-                    print(send_transaction.errors)
-                    print("SEND")
-                    raise Exception("The transference is invalid.")
-                
-                print(request.POST.get('deduce_from_tag'))
+                    raise ValueError(f"Send transaction invalid: {_format_form_errors(send_transaction.errors)}")
                 
                 if(fee > 0):
                     fee_transaction = TransactionForm({
@@ -2703,9 +2725,7 @@ class TransferCreationView(TransactionCreation):
                     if(fee_transaction.is_valid()):
                         self.form_valid(fee_transaction, from_account.pk)
                     else:
-                        print("FEE")
-                        print(fee_transaction.errors)
-                        raise Exception("The transference is invalid.")
+                        raise ValueError(f"Fee transaction invalid: {_format_form_errors(fee_transaction.errors)}")
                 elif(fee < 0):                   
                     fee_transaction = TransactionForm({
                         'description': f"Transfer extra {abs(pctg)}%", 
@@ -2722,23 +2742,31 @@ class TransferCreationView(TransactionCreation):
                     if(fee_transaction.is_valid()):
                         self.form_valid(fee_transaction, to_account.pk)
                     else:
-                        print("FEE")
-                        print(fee_transaction.errors)
-                        raise Exception("The transference is invalid.")
+                        raise ValueError(f"Fee transaction invalid: {_format_form_errors(fee_transaction.errors)}")
         except Exception as e:
-            print(str(e))
-            messages.error(request, "An error has occurred while transferring the money.")
-            failed_form = self.form_class(request.POST)
+            storage = messages.get_messages(request)
+            for _ in storage:
+                storage.used = True
+            messages.error(request, f"Transfer failed: {str(e)}")
+            failed_form = self.form_class({
+                'pk': self.kwargs['pk'],
+                'user': request.user,
+            }, data=request.POST)
+            failed_form.fields['tag'].queryset = Tag.objects.filter(user=request.user)
+            failed_form.fields['tag'].empty_label = '--------------------'
             failed_form.is_valid()
-            return render(request, self.template_name, {'form': failed_form, 'account': Account.objects.get(pk=self.kwargs['pk'])})
+            account = get_object_or_404(Account, pk=self.kwargs['pk'], owner=request.user)
+            return render(request, self.template_name, {'form': failed_form, 'account': account})
         
         storage = messages.get_messages(request)
         for _ in storage:
             storage.used = True
             
         messages.success(request, "The transfer was successful.")
-        print(f"/transactions/{self.kwargs['pk']}/")
-        return redirect(f"/transactions/{self.kwargs['pk']}/")
+        redirect_url = f"/transactions/{self.kwargs['pk']}/"
+        if request.headers.get('HX-Request'):
+            return HttpResponse(status=204, headers={'HX-Redirect': redirect_url})
+        return redirect(redirect_url)
     
 @login_required
 def transfer_update(request, pk):
@@ -2764,16 +2792,27 @@ def transfer_update(request, pk):
     to_acc_currency = to_account.currency
 
     # sent and conversion
-    sent_money = Decimal(request.GET.get('amount', 0))
+    raw_amount = (request.GET.get('amount') or '').strip()
+    try:
+        sent_money = Decimal(raw_amount) if raw_amount else Decimal('0')
+    except Exception:
+        return HttpResponseBadRequest("Invalid sent amount.")
+    if sent_money <= 0:
+        return HttpResponseBadRequest("Sent amount must be greater than zero.")
+
     converted_sent = convert_all(
         [{'total': sent_money, 'currency': from_account.currency.pk}],
         to_account.currency.pk
     )
     
-    # if there is a received in the request, keep it, else assume its 0
-    rec_amount = Decimal(request.GET.get('received_amount', 0))
+    # if there is a received in the request, keep it, else assume converted_sent
+    raw_rec = (request.GET.get('received_amount') or '').strip()
+    try:
+        rec_amount = Decimal(raw_rec) if raw_rec else Decimal('0')
+    except Exception:
+        rec_amount = Decimal('0')
 
-    if(rec_amount != None and rec_amount != '' and rec_amount != 0): 
+    if rec_amount and rec_amount > 0:
         discounted_received = converted_sent - rec_amount
     else:
         rec_amount = converted_sent
@@ -2792,7 +2831,7 @@ def transfer_update(request, pk):
     if(fee <= 0):
         fee = 0
 
-    effective_exchange_rate = sent_money / rec_amount
+    effective_exchange_rate = (sent_money / rec_amount) if rec_amount else Decimal('0')
 
     return render(request, 'partials/transactions/transfer_update.html', {
         'from_account': from_account,
