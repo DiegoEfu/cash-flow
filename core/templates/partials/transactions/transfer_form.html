@@ -19,8 +19,19 @@
     {% endif %}
 
     <div class="card glass-card rounded-3xl p-6 sm:p-8 shadow-2xl">
-        <form hx-post="{% url 'transfer_creation' pk=account.pk %}" hx-target="main" hx-select="main" class="space-y-6" enctype="multipart/form-data">
+        <form hx-post="{% url 'transfer_creation' pk=account.pk %}" hx-target="main" class="space-y-6" enctype="multipart/form-data">
             {% csrf_token %}
+
+            {% if messages %}
+            <div class="space-y-2">
+                {% for message in messages %}
+                <div role="alert" class="alert {% if 'error' in message.tags %}alert-error border-error/30{% elif 'warning' in message.tags %}alert-warning border-warning/30{% else %}alert-success border-success/30{% endif %} rounded-2xl shadow-lg border text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
 
             {% if form.non_field_errors %}
             <div role="alert" class="alert alert-error rounded-2xl shadow-lg border border-error/30 text-sm">
@@ -85,9 +96,9 @@
             <div class="grid md:grid-cols-3 gap-4">
                 <div class="form-control w-full">
                     <label for="id_to_account" class="label text-sm font-semibold text-gray-300">{% trans "To Account" %}</label>
-                    <select name="to_account" class="select select-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" hx-include="input:not(#id_received_amount), select" hx-trigger="change" hx-swap="none" hx-get="/transfer/update/{{account.pk}}">
+                    <select id="id_to_account" name="to_account" class="select select-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" hx-include="input:not(#id_received_amount), select" hx-trigger="change" hx-swap="none" hx-get="/transfer/update/{{account.pk}}">
                         {% for option in form.to_account.field.choices %}
-                            <option value="{{ option.0 }}" {% if option.0 == form.to_account.value %}selected{% endif %}>{{ option.1 }}</option>
+                            <option value="{{ option.0 }}" {% if option.0|stringformat:"s" == form.to_account.value|stringformat:"s" %}selected{% endif %}>{{ option.1 }}</option>
                         {% endfor %}
                     </select>
                     <span class="text-xs text-gray-400 mt-1 flex justify-between">
