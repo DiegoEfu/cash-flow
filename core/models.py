@@ -8,6 +8,7 @@ It includes models for currencies, accounts, tags, transactions, and more.
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext_lazy as _
 
 from .mixins import StrAsNameMixin
 from .managers import *
@@ -225,8 +226,8 @@ class Transaction(models.Model):
     """
 
     TRANSACTION_TYPES = (
-        ('+','Income'),
-        ('-','Expense')
+        ('+', _('Income')),
+        ('-', _('Expense'))
     )
 
     id = models.UUIDField(default=uuid.uuid4, primary_key=True)

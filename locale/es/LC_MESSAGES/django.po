@@ -1,0 +1,2203 @@
+# Spanish translations for CashFlow finance app.
+msgid ""
+msgstr ""
+"Project-Id-Version: CashFlow 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2027-01-01 14:00+0000\n"
+"PO-Revision-Date: 2027-01-01 14:00+0000\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "% Share"
+msgstr "% Peso"
+
+msgid "(Inc. - Exp.) / Inc."
+msgstr "(Entr. - Sal.) / Entr."
+
+msgid "(No account)"
+msgstr "(Sin cuenta)"
+
+msgid "(Untagged)"
+msgstr "(Sin etiqueta)"
+
+msgid "(leave blank to keep current)"
+msgstr "(déjalo vacío para mantener la actual)"
+
+msgid "(no username)"
+msgstr "(sin username)"
+
+msgid "+ INC"
+msgstr "+ ENT"
+
+msgid "- EXP"
+msgstr "- SAL"
+
+msgid "1 Unit of"
+msgstr "1 Unidad de"
+
+msgid "1 {c2} expressed in {c1} · {count} points ({first} → {last})"
+msgstr "1 {c2} expresado en {c1} · {count} puntos ({first} → {last})"
+
+msgid "1 {c2} in {c1} · No data in range"
+msgstr "1 {c2} en {c1} · Sin datos en el rango"
+
+msgid "1M"
+msgstr "1M"
+
+msgid "1Y"
+msgstr "1A"
+
+msgid "3-month avg."
+msgstr "Prom. 3 meses"
+
+msgid "3M"
+msgstr "3M"
+
+msgid "6M"
+msgstr "6M"
+
+msgid "Account"
+msgstr "Cuenta"
+
+msgid "Account / Desc."
+msgstr "Cuenta / Desc."
+
+msgid "Account Balance"
+msgstr "Saldo de la Cuenta"
+
+msgid "Account Distribution"
+msgstr "Distribución por Cuenta"
+
+msgid "Account Name"
+msgstr "Nombre de la Cuenta"
+
+msgid "Account Total Balance"
+msgstr "Saldo Total de la Cuenta"
+
+msgid "Accounts"
+msgstr "Cuentas"
+
+msgid "Accounts Money Allocation"
+msgstr "Asignación de Dinero por Cuentas"
+
+msgid "Action"
+msgstr "Acción"
+
+msgid "Actions"
+msgstr "Acciones"
+
+msgid "Active"
+msgstr "Activo"
+
+msgid "Active Tags"
+msgstr "Tags con Movimiento"
+
+msgid "Alert"
+msgstr "Alerta"
+
+msgid "All"
+msgstr "Todo"
+
+msgid "All Rights Reserved."
+msgstr "Todos los derechos reservados."
+
+msgid "All Transactions"
+msgstr "Todas las Transacciones"
+
+msgid "All tags (%(count)s)"
+msgstr "Todas las etiquetas (%(count)s)"
+
+msgid "Allocate money across tags, set monthly goals, and trace spending across multiple accounts effortlessly."
+msgstr "Asigna dinero entre etiquetas, define metas mensuales y rastrea tus gastos en múltiples cuentas sin esfuerzo."
+
+msgid "Already registered?"
+msgstr "¿Ya estás registrado?"
+
+msgid "American Dollar"
+msgstr "Dólar Estadounidense"
+
+msgid "Amount"
+msgstr "Monto"
+
+msgid "Amount (%(code)s)"
+msgstr "Monto (%(code)s)"
+
+msgid "Amount must be greater than zero."
+msgstr "El monto debe ser mayor que cero."
+
+msgid "Amount to Allocate (optional)"
+msgstr "Monto a Reasignar (opcional)"
+
+msgid "An error has occurred while assigning your tags."
+msgstr "Ocurrió un error al asignar tus etiquetas."
+
+msgid "An error has occurred while reallocating the tag funds."
+msgstr "Ocurrió un error al reubicar los fondos de la etiqueta."
+
+msgid "An error has occurred while reassigning the tag."
+msgstr "Ocurrió un error al reasignar la etiqueta."
+
+msgid "An error has occurred while transferring the money."
+msgstr "Ocurrió un error al transferir el dinero."
+
+msgid "An error has ocurred while creating your Transaction."
+msgstr "Ocurrió un error al crear tu transacción."
+
+msgid "An error has ocurred while creating your user."
+msgstr "Ocurrió un error al crear tu usuario."
+
+msgid "Anchor currency (1 USD = 1 USD)"
+msgstr "Moneda ancla (1 USD = 1 USD)"
+
+msgid "Apr"
+msgstr "Abr"
+
+msgid "April"
+msgstr "Abril"
+
+msgid "Are you sure you want to delete this account?"
+msgstr "¿Estás seguro de que deseas eliminar esta cuenta?"
+
+msgid "Are you sure you want to delete this tag?"
+msgstr "¿Estás seguro de que deseas eliminar esta etiqueta?"
+
+msgid "Are you sure you want to delete this transaction?"
+msgstr "¿Estás seguro de que deseas eliminar esta transacción?"
+
+msgid "Assign & categorize funds across accounts for detailed analysis"
+msgstr "Asigna y categoriza fondos entre cuentas para un análisis detallado"
+
+msgid "Assign Money to Account"
+msgstr "Asignar Dinero a Cuenta"
+
+msgid "Assign Tags"
+msgstr "Asignar Etiquetas"
+
+msgid "Assigned"
+msgstr "Asignado"
+
+msgid "Assigned Tag"
+msgstr "Etiqueta Asignada"
+
+msgid "Assigned in Account"
+msgstr "Asignado en Cuenta"
+
+msgid "Assigned to Tags"
+msgstr "Asignado a Tags"
+
+msgid "Aug"
+msgstr "Ago"
+
+msgid "August"
+msgstr "Agosto"
+
+msgid "Automatic Balance Reconciliation"
+msgstr "Conciliación Automática de Saldos"
+
+msgid "Available"
+msgstr "Disponible"
+
+msgid "Average"
+msgstr "Promedio"
+
+msgid "Average External Expenses & Health Indicators"
+msgstr "Gastos Externos Promedio e Indicadores de Salud"
+
+msgid "Avg. / Active Mo."
+msgstr "Prom. / Mes Act."
+
+msgid "Avg. / Tx"
+msgstr "Prom. / Tx"
+
+msgid "Avg. Expenses"
+msgstr "Prom. Salidas"
+
+msgid "Avg. Ext. Expense"
+msgstr "Prom. Gasto Ext."
+
+msgid "Avg. monthly expense"
+msgstr "Prom. salida mensual"
+
+msgid "Back to profile"
+msgstr "Volver al perfil"
+
+msgid "Bal"
+msgstr "Bal"
+
+msgid "Balance Distribution"
+msgstr "Distribución del Saldo"
+
+msgid "Base Currency"
+msgstr "Moneda Base"
+
+msgid "Base currency"
+msgstr "Moneda base"
+
+msgid "Below Avg."
+msgstr "Bajo Promedio"
+
+msgid "Breakdown by Declared Tag"
+msgstr "Detalle por Etiqueta Declarada"
+
+msgid "Bs. per Dollar"
+msgstr "Bs. por Dólar"
+
+msgid "Bs. per Euro"
+msgstr "Bs. por Euro"
+
+msgid "Bs. per Lira"
+msgstr "Bs. por Lira"
+
+msgid "Bs. per Ruble"
+msgstr "Bs. por Rublo"
+
+msgid "Bs. per USDT / Parallel"
+msgstr "Bs. por USDT / Paralelo"
+
+msgid "Bs. per Yuan"
+msgstr "Bs. por Yuan"
+
+msgid "Budgeting & Tag Allocation"
+msgstr "Presupuesto y Asignación por Etiquetas"
+
+msgid "CV% / Type"
+msgstr "CV% / Tipo"
+
+msgid "Calculated Fee"
+msgstr "Comisión Calculada"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Cannot allocate funds to %(account)s: the account has no available unassigned balance."
+msgstr "No se pueden asignar fondos a %(account)s: la cuenta no tiene saldo disponible sin asignar."
+
+msgid "Cash Flow"
+msgstr "Flujo de Caja"
+
+msgid "Cash Flow Report"
+msgstr "Reporte de Flujo"
+
+msgid "Change %"
+msgstr "Variación %"
+
+msgid "Change Password"
+msgstr "Cambiar Contraseña"
+
+msgid "Check"
+msgstr "Ver"
+
+msgid "Chinese Yuan"
+msgstr "Yuan Chino"
+
+msgid "Clear"
+msgstr "Limpiar"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Collapse all"
+msgstr "Colapsar todo"
+
+msgid "Comparison of monthly expenses against the previous 3 active months average or monthly goal (warning ≥ +25%, high ≥ +50% or z ≥ 1.5)."
+msgstr "Comparación de salidas del mes frente al promedio de los 3 meses activos anteriores o la meta mensual (alerta ≥ +25%, alta ≥ +50% o z ≥ 1.5)."
+
+msgid "Confirm new password"
+msgstr "Confirmar nueva contraseña"
+
+msgid "Confirm password"
+msgstr "Confirmar contraseña"
+
+msgid "Consolidated Monthly Summary (%(y)s)"
+msgstr "Resumen Consolidado por Mes (%(y)s)"
+
+msgid "Could not connect to BCV website."
+msgstr "No se pudo conectar con el sitio web del BCV."
+
+msgid "Could not fetch BCV data: {err}. You can enter the rates manually."
+msgstr "No se pudo obtener información del BCV: {err}. Puedes ingresar las tasas manualmente."
+
+msgid "Create Account"
+msgstr "Crear Cuenta"
+
+msgid "Create New Account"
+msgstr "Crear Nueva Cuenta"
+
+msgid "Create Your Account"
+msgstr "Crea tu Cuenta"
+
+msgid "Create a new account or change your search filter."
+msgstr "Crea una nueva cuenta o cambia tu filtro de búsqueda."
+
+msgid "Create account"
+msgstr "Crear cuenta"
+
+msgid "Create your Account"
+msgstr "Crea tu Cuenta"
+
+msgid "Currency"
+msgstr "Moneda"
+
+msgid "Current Balance"
+msgstr "Saldo Actual"
+
+msgid "Current Balances (PDF)"
+msgstr "Saldos Actuales (PDF)"
+
+msgid "Current Month Flow"
+msgstr "Flujo Mes Actual"
+
+msgid "Current Password"
+msgstr "Contraseña Actual"
+
+msgid "Current Rates"
+msgstr "Tasas Actuales"
+
+msgid "Current monthly pace"
+msgstr "Ritmo actual del mes"
+
+msgid "Dashboard"
+msgstr "Panel Principal"
+
+msgid "Date"
+msgstr "Fecha"
+
+msgid "Date (MM/YYYY)"
+msgstr "Fecha (MM/AAAA)"
+
+msgid "Date and time"
+msgstr "Fecha y hora"
+
+msgid "Dec"
+msgstr "Dic"
+
+msgid "December"
+msgstr "Diciembre"
+
+msgid "Deduce Fee From Tag"
+msgstr "Deducir Comisión del Tag"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Delete Account"
+msgstr "Eliminar Cuenta"
+
+msgid "Description"
+msgstr "Descripción"
+
+msgid "Destination Account"
+msgstr "Cuenta Destino"
+
+msgid "Destination Tag"
+msgstr "Etiqueta Destino"
+
+msgid "Destination account is required."
+msgstr "La cuenta destino es obligatoria."
+
+msgid "Destination tag is required."
+msgstr "La etiqueta destino es obligatoria."
+
+msgid "Destination tag not found."
+msgstr "Etiqueta destino no encontrada."
+
+msgid "Detail"
+msgstr "Detalle"
+
+msgid "Detailed breakdown of funds assigned to this tag across all accounts"
+msgstr "Desglose detallado de los fondos asignados a esta etiqueta en todas las cuentas"
+
+msgid "Detected Deviations"
+msgstr "Desviaciones Detectadas"
+
+msgid "Detected Relative Deviations"
+msgstr "Desviaciones Relativas Detectadas"
+
+msgid "Dev. %"
+msgstr "Desv. %"
+
+msgid "Deviation %"
+msgstr "Desviación %"
+
+msgid "Deviation % vs average"
+msgstr "Desviación % vs promedio"
+
+msgid "Distribution"
+msgstr "Distribución"
+
+msgid "EXPENSE"
+msgstr "GASTO"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Edit Data / Password"
+msgstr "Editar Datos / Contraseña"
+
+msgid "Edit Details"
+msgstr "Editar Detalles"
+
+msgid "Edit User"
+msgstr "Editar Usuario"
+
+msgid "Effective Date"
+msgstr "Fecha de Vigencia"
+
+msgid "Email"
+msgstr "Correo"
+
+msgid "Email Address"
+msgstr "Correo Electrónico"
+
+msgid "Email already exists."
+msgstr "El correo electrónico ya existe."
+
+msgid "Email or Username"
+msgstr "Correo o Usuario"
+
+msgid "Enter the rate for each currency relative to the <b class=\"text-white\">US Dollar (1 USD)</b>. All 42 cross-currency rate pairs will be calculated automatically."
+msgstr "Indica la tasa de cada moneda respecto al <b class=\"text-white\">Dólar Estadounidense (1 USD)</b>. Las 42 combinaciones cruzadas de tasas se calcularán automáticamente."
+
+msgid "Enter the value of each currency in <b class=\"text-white\">Bolívares (VES)</b> as published by the BCV or parallel market. They will be converted automatically to rates relative to the Dollar."
+msgstr "Introduce el valor de cada moneda en <b class=\"text-white\">Bolívares (VES)</b> como las publica el BCV o el mercado paralelo. Se convertirán automáticamente a tasas relativas al Dólar."
+
+msgid "Eq."
+msgstr "Eq."
+
+msgid "Equivalent"
+msgstr "Equivalente"
+
+msgid "Error connecting to service:"
+msgstr "Error al conectar con el servicio:"
+
+msgid "Error loading history."
+msgstr "Error cargando histórico."
+
+msgid "Error querying history:"
+msgstr "Error al consultar histórico:"
+
+msgid "Euro"
+msgstr "Euro"
+
+msgid "Everything you need to analyze, track, and optimize your money"
+msgstr "Todo lo que necesitas para analizar, controlar y optimizar tu dinero"
+
+msgid "Exchange Rate"
+msgstr "Tasa de Cambio"
+
+msgid "Exchange Rates"
+msgstr "Tasas de Cambio"
+
+msgid "Exchange Rates & Liquidity"
+msgstr "Tasas de Cambio y Liquidez"
+
+msgid "Exchange rate"
+msgstr "Tasa de cambio"
+
+msgid "Exp. Dev."
+msgstr "Desv. Salidas"
+
+msgid "Expand all"
+msgstr "Expandir todo"
+
+msgid "Expense"
+msgstr "Gasto"
+
+msgid "Expense Detail"
+msgstr "Detalle de Gasto"
+
+msgid "Expense Distribution"
+msgstr "Distribución de Salidas"
+
+msgid "Expenses"
+msgstr "Salidas"
+
+msgid "Expenses (-)"
+msgstr "Salidas (-)"
+
+msgid "Expenses Only (-)"
+msgstr "Solo Salidas (-)"
+
+msgid "Expenses This Month"
+msgstr "Gastos Este Mes"
+
+msgid "Export & PDF Reports"
+msgstr "Exportaciones y Reportes PDF"
+
+msgid "Export historic balances, filter transaction logs, and generate PDF/CSV reports anytime you need."
+msgstr "Exporta balances históricos, filtra movimientos y genera reportes PDF/CSV cuando lo necesites."
+
+msgid "Expressed in"
+msgstr "Expresada en"
+
+msgid "External"
+msgstr "Externa"
+
+msgid "External (Accountable)"
+msgstr "Externa (Contabilizable)"
+
+msgid "External (effective) operations only"
+msgstr "Solo operaciones externas (efectivas)"
+
+msgid "External Operation - Accountable"
+msgstr "Operación Externa - Contabilizable"
+
+msgid "Feb"
+msgstr "Feb"
+
+msgid "February"
+msgstr "Febrero"
+
+msgid "Fetch BCV"
+msgstr "Consultar BCV"
+
+msgid "File too large. Size should not exceed 0.5 MiB."
+msgstr "Archivo demasiado grande. El tamaño no debe exceder 0.5 MiB."
+
+msgid "Filter Accounts"
+msgstr "Filtrar Cuentas"
+
+msgid "Filter All Transactions"
+msgstr "Filtrar Todas las Transacciones"
+
+msgid "Filter Rates"
+msgstr "Filtrar Tasas"
+
+msgid "Filter Tags"
+msgstr "Filtrar Etiquetas"
+
+msgid "Filter Transactions"
+msgstr "Filtrar Transacciones"
+
+msgid "Filters"
+msgstr "Filtros"
+
+msgid "Final Balance"
+msgstr "Saldo Final"
+
+msgid "Financial Friction"
+msgstr "Fricción Financiera"
+
+msgid "Financial Reports & Exports"
+msgstr "Reportes Financieros y Exportaciones"
+
+msgid "Financial Tags"
+msgstr "Etiquetas Financieras"
+
+msgid "First Name"
+msgstr "Nombre"
+
+msgid "Fixed"
+msgstr "Fijo"
+
+msgid "Flow"
+msgstr "Flujo"
+
+msgid "Form Submission Error"
+msgstr "Error al Enviar el Formulario"
+
+msgid "From"
+msgstr "Desde"
+
+msgid "From Date"
+msgstr "Fecha Desde"
+
+msgid "GRAND TOTAL"
+msgstr "TOTAL GENERAL"
+
+msgid "General Monthly Report"
+msgstr "Reporte Mensual General"
+
+msgid "General PDF Reports"
+msgstr "Reportes PDF Generales"
+
+msgid "General Yearly Report"
+msgstr "Reporte Anual General"
+
+msgid "Generate"
+msgstr "Generar"
+
+msgid "Generate Monthly Report"
+msgstr "Generar Reporte Mensual"
+
+msgid "Generate Report"
+msgstr "Generar Reporte"
+
+msgid "Generate Yearly Report"
+msgstr "Generar Reporte Anual"
+
+msgid "Generates exchange rate differential movements in user accounts if the total main-currency balance changes, just like <code class=\"text-primary font-mono\">update_exchange_rate.py</code>."
+msgstr "Genera movimientos por diferencial cambiario en las cuentas si el saldo total en moneda principal cambia, tal como en <code class=\"text-primary font-mono\">update_exchange_rate.py</code>."
+
+msgid "Get Started Now"
+msgstr "Comenzar Ahora"
+
+msgid "Global Stability (CV)"
+msgstr "Estabilidad Global (CV)"
+
+msgid "Global avg."
+msgstr "Prom. global"
+
+msgid "Go back"
+msgstr "Volver"
+
+msgid "Go to account"
+msgstr "Ir a la cuenta"
+
+msgid "Goal"
+msgstr "Meta"
+
+msgid "Graphs & Analytics"
+msgstr "Gráficos y Analítica"
+
+msgid "Green = net inflow · Red = net outflow (%(mc)s)"
+msgstr "Verde = entrada neta · Rojo = salida neta (%(mc)s)"
+
+msgid "Hidden"
+msgstr "Oculta"
+
+msgid "High Alert"
+msgstr "Alerta Alta"
+
+msgid "Historic Balances"
+msgstr "Balances Históricos"
+
+msgid "Historical Evolution Between Currencies"
+msgstr "Evolución Histórica entre Monedas"
+
+msgid "Historical evolution between currencies and available liquidity per currency"
+msgstr "Evolución histórica entre monedas y liquidez disponible por divisa"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "History of all effective external expenses (%(cnt)s txs across %(nm)s active months) using historical rates. Read-only."
+msgstr "Histórico de todas las salidas externas efectivas (%(cnt)s txs en %(nm)s meses activos) usando tasa histórica. Solo lectura."
+
+msgid "Home"
+msgstr "Inicio"
+
+msgid "IN"
+msgstr "ENT"
+
+msgid "INCOME"
+msgstr "INGRESO"
+
+msgid "If left blank, allocates the maximum available without exceeding the account's available funds."
+msgstr "Si se deja en blanco, se reasigna el máximo disponible sin exceder los fondos libres de la cuenta."
+
+msgid "In Bolívares (BCV Style)"
+msgstr "En Bolívares (Estilo BCV)"
+
+msgid "Inactive"
+msgstr "Inactivo"
+
+msgid "Include internal"
+msgstr "Incluir internas"
+
+msgid "Includes internal transfers"
+msgstr "Incluye transferencias internas"
+
+msgid "Income"
+msgstr "Ingreso"
+
+msgid "Income & Expenses"
+msgstr "Entradas y Salidas"
+
+msgid "Income (+)"
+msgstr "Entradas (+)"
+
+msgid "Income Detail"
+msgstr "Detalle de Ingreso"
+
+msgid "Income Only (+)"
+msgstr "Solo Entradas (+)"
+
+msgid "Income This Month"
+msgstr "Ingresos Este Mes"
+
+msgid "Income vs. Expenses by Tag"
+msgstr "Entradas vs. Salidas por Tag"
+
+msgid "Initial Balance"
+msgstr "Saldo Inicial"
+
+msgid "Initial Rate"
+msgstr "Tasa Inicial"
+
+msgid "Inter-Account Transfers"
+msgstr "Transferencias entre Cuentas"
+
+msgid "Interactive Cash Flow Report"
+msgstr "Reporte Interactivo de Flujo"
+
+msgid "Internal"
+msgstr "Interna"
+
+msgid "Internal (Not accountable)"
+msgstr "Interna (No contabilizable)"
+
+msgid "Internal Operation"
+msgstr "Operación Interna"
+
+msgid "Internal Operation - Not accountable"
+msgstr "Operación Interna - No contabilizable"
+
+msgid "Internal operations are not visible to the general income/expenses reports."
+msgstr "Las operaciones internas no se incluyen en los reportes generales de ingresos y gastos."
+
+msgid "Invalid amount specified."
+msgstr "El monto especificado no es válido."
+
+msgid "Invalid currency selection."
+msgstr "Selección de moneda inválida."
+
+msgid "Invalid dollar rate returned by BCV."
+msgstr "El BCV devolvió una tasa de dólar inválida."
+
+msgid "Invalid rate for %(code)s: '%(val)s'. Must be a positive number."
+msgstr "Tasa inválida para %(code)s: '%(val)s'. Debe ser un número positivo."
+
+msgid "Invalid request method."
+msgstr "Método de solicitud inválido."
+
+msgid "Jan"
+msgstr "Ene"
+
+msgid "January"
+msgstr "Enero"
+
+msgid "Join CashFlow to manage your income and expenses seamlessly"
+msgstr "Únete a CashFlow para gestionar tus ingresos y gastos fácilmente"
+
+msgid "Joined"
+msgstr "Registro"
+
+msgid "Jul"
+msgstr "Jul"
+
+msgid "July"
+msgstr "Julio"
+
+msgid "Jun"
+msgstr "Jun"
+
+msgid "June"
+msgstr "Junio"
+
+msgid "Last 15 Transactions"
+msgstr "Últimas 15 Transacciones"
+
+msgid "Last Login"
+msgstr "Últ. Acceso"
+
+msgid "Last Month"
+msgstr "Mes Pasado"
+
+msgid "Last Name"
+msgstr "Apellido"
+
+msgid "Last login"
+msgstr "Último acceso"
+
+msgid "Latest Rate"
+msgstr "Última Tasa"
+
+msgid "Leave empty to allocate maximum available"
+msgstr "Dejar vacío para asignar el máximo disponible"
+
+msgid "Level"
+msgstr "Nivel"
+
+msgid "Liquidity by Currency"
+msgstr "Liquidez por Moneda"
+
+msgid "Liquidity by Currency (visible accounts)"
+msgstr "Liquidez por Moneda (cuentas visibles)"
+
+msgid "Lira (TRY)"
+msgstr "Lira (TRY)"
+
+msgid "Loading historical series..."
+msgstr "Cargando serie histórica..."
+
+msgid "Log In"
+msgstr "Iniciar Sesión"
+
+msgid "Log In!"
+msgstr "¡Inicia Sesión!"
+
+msgid "Log Out"
+msgstr "Cerrar Sesión"
+
+msgid "Login to Account"
+msgstr "Iniciar Sesión"
+
+msgid "Main"
+msgstr "Principal"
+
+msgid "Main Currency"
+msgstr "Moneda Principal"
+
+msgid "Maintain accounts in USD, EUR, GBP, or any preferred local currency with automatic exchange rate conversion."
+msgstr "Mantén cuentas en USD, EUR, GBP o cualquier moneda local con conversión automática de tasas de cambio."
+
+msgid "Make a New Tag"
+msgstr "Crear Nueva Etiqueta"
+
+msgid "Make a New Transaction"
+msgstr "Registrar Nueva Transacción"
+
+msgid "Make a New Transfer"
+msgstr "Realizar Nueva Transferencia"
+
+msgid "Manage Accounts"
+msgstr "Gestionar Cuentas"
+
+msgid "Manage Tags"
+msgstr "Gestionar Etiquetas"
+
+msgid "Mar"
+msgstr "Mar"
+
+msgid "March"
+msgstr "Marzo"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "May"
+msgstr "Mayo"
+
+msgid "Median"
+msgstr "Mediana"
+
+msgid "Minimum"
+msgstr "Mínimo"
+
+msgid "Minimum 6 characters"
+msgstr "Mínimo 6 caracteres"
+
+msgid "Moderate"
+msgstr "Moderada"
+
+msgid "Money Assigned"
+msgstr "Dinero Asignado"
+
+msgid "Money Distribution PDF"
+msgstr "PDF Distribución de Dinero"
+
+msgid "Money Not Assigned"
+msgstr "Dinero Sin Asignar"
+
+msgid "Month"
+msgstr "Mes"
+
+msgid "Month-End Projection"
+msgstr "Proyección Cierre Mes"
+
+msgid "Month:"
+msgstr "Mes:"
+
+msgid "Monthly"
+msgstr "Mensual"
+
+msgid "Monthly Avg."
+msgstr "Prom. Mensual"
+
+msgid "Monthly Breakdown — Avg. monthly expense:"
+msgstr "Desglose Mensual — Promedio salida mensual:"
+
+msgid "Monthly Deviation vs. Average"
+msgstr "Desviación Mensual vs. Promedio"
+
+msgid "Monthly Evolution (%(y)s)"
+msgstr "Evolución Mensual (%(y)s)"
+
+msgid "Monthly Exchange Differences"
+msgstr "Diferenciales Cambiarios Mensuales"
+
+msgid "Monthly Expenses"
+msgstr "Gastos Mensuales"
+
+msgid "Monthly Goal"
+msgstr "Meta Mensual"
+
+msgid "Monthly Income"
+msgstr "Ingresos Mensuales"
+
+msgid "Monthly Median"
+msgstr "Mediana Mensual"
+
+msgid "Monthly PDF"
+msgstr "PDF Mensual"
+
+msgid "Monthly Report (PDF)"
+msgstr "Reporte Mensual (PDF)"
+
+msgid "Monthly Transaction Report"
+msgstr "Reporte Mensual de Transacciones"
+
+msgid "Monthly detail: <span class=\"text-white font-semibold\">%(m)s %(y)s</span>"
+msgstr "Detalle mensual: <span class=\"text-white font-semibold\">%(m)s %(y)s</span>"
+
+msgid "Monthly goal"
+msgstr "Meta mensual"
+
+msgid "Monthly tracking of assigned balance and spent amounts in"
+msgstr "Seguimiento mensual del saldo asignado y gastos en"
+
+msgid "Months"
+msgstr "Meses"
+
+msgid "Move funds of this tag to a destination account with available unassigned balance."
+msgstr "Mueve fondos de esta etiqueta hacia una cuenta destino con saldo disponible sin asignar."
+
+msgid "Multi-Currency Management"
+msgstr "Gestión Multimonedas"
+
+msgid "N/A"
+msgstr "N/D"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Name contains"
+msgstr "El nombre contiene"
+
+msgid "Native Balance"
+msgstr "Balance Nativo"
+
+msgid "Nature"
+msgstr "Naturaleza"
+
+msgid "Net Cash Flow"
+msgstr "Flujo de Caja Neto"
+
+msgid "Net Cash Flow by Tag"
+msgstr "Flujo de Caja Neto por Tag"
+
+msgid "Net CashFlow"
+msgstr "Flujo de Caja Neto"
+
+msgid "Net Flow"
+msgstr "Flujo Neto"
+
+msgid "Never"
+msgstr "Nunca"
+
+msgid "New Account"
+msgstr "Nueva Cuenta"
+
+msgid "New Password"
+msgstr "Nueva Contraseña"
+
+msgid "New Tag"
+msgstr "Nueva Etiqueta"
+
+msgid "New Transaction"
+msgstr "Nueva Transacción"
+
+msgid "New password"
+msgstr "Nueva contraseña"
+
+msgid "New password (optional)"
+msgstr "Nueva contraseña (opcional)"
+
+msgid "No"
+msgstr "No"
+
+msgid "No accounts found."
+msgstr "No se encontraron cuentas."
+
+msgid "No assigned funds"
+msgstr "Sin fondos asignados"
+
+msgid "No description"
+msgstr "Sin descripción"
+
+msgid "No email"
+msgstr "Sin correo"
+
+msgid "No exchange rates found matching filter."
+msgstr "No se encontraron tasas de cambio para el filtro."
+
+msgid "No expenses in this period."
+msgstr "Sin salidas en este período."
+
+msgid "No ext. expenses"
+msgstr "Sin gastos ext."
+
+msgid "No funds assigned"
+msgstr "Sin fondos asignados"
+
+msgid "No funds could be reallocated."
+msgstr "No se pudieron reubicar fondos."
+
+msgid "No funds currently assigned across any accounts."
+msgstr "Actualmente no hay fondos asignados en ninguna cuenta."
+
+msgid "No history records found."
+msgstr "No se encontraron registros históricos."
+
+msgid "No income in this period."
+msgstr "Sin entradas en este período."
+
+msgid "No main currency"
+msgstr "Sin moneda principal"
+
+msgid "No name"
+msgstr "Sin nombre"
+
+msgid "No records for 1 {c2} in {c1} in this range."
+msgstr "No hay registros para 1 {c2} en {c1} en este rango."
+
+msgid "No records for the current selection."
+msgstr "No hay registros para la selección actual."
+
+msgid "No significant relative deviations were detected in this period."
+msgstr "No se detectaron desviaciones relativas significativas en este período."
+
+msgid "No tags found."
+msgstr "No se encontraron etiquetas."
+
+msgid "No transactions for the selected period"
+msgstr "Sin transacciones para el período seleccionado"
+
+msgid "No transactions found for this account."
+msgstr "No se encontraron transacciones para esta cuenta."
+
+msgid "No transactions found matching criteria."
+msgstr "No se encontraron transacciones que coincidan con los criterios."
+
+msgid "No transactions recorded for this tag in the selected period."
+msgstr "Sin movimientos registrados para esta etiqueta en el período seleccionado."
+
+msgid "No transactions registered."
+msgstr "Sin transacciones registradas."
+
+msgid "No users found."
+msgstr "No se encontraron usuarios."
+
+msgid "Not Assigned in this Account"
+msgstr "Sin Asignar en esta Cuenta"
+
+msgid "Not assigned"
+msgstr "Sin asignar"
+
+msgid "Not on hold"
+msgstr "Sin retención"
+
+msgid "Not registered?"
+msgstr "¿No estás registrado?"
+
+msgid "Not set"
+msgstr "Sin definir"
+
+msgid "Not specified"
+msgstr "No especificado"
+
+msgid "Nov"
+msgstr "Nov"
+
+msgid "November"
+msgstr "Noviembre"
+
+msgid "OUT"
+msgstr "SAL"
+
+msgid "Oct"
+msgstr "Oct"
+
+msgid "October"
+msgstr "Octubre"
+
+msgid "Official BCV rates fetched successfully (Effective date: {date}). You can adjust the parallel dollar (USDT) before saving."
+msgstr "Tasas oficiales del BCV obtenidas exitosamente (Fecha de vigencia: {date}). Puedes ajustar el dólar paralelo (USDT) antes de guardar."
+
+msgid "Official Dollar (USD)"
+msgstr "Dólar Oficial (USD)"
+
+msgid "Official Euro (EUR)"
+msgstr "Euro Oficial (EUR)"
+
+msgid "On Hold"
+msgstr "En Espera"
+
+msgid "One-off"
+msgstr "Único"
+
+msgid "Only superusers can fetch or update global exchange rates."
+msgstr "Solo los superusuarios pueden consultar o actualizar las tasas de cambio globales."
+
+msgid "Open file"
+msgstr "Abrir archivo"
+
+msgid "Open main menu"
+msgstr "Abrir menú principal"
+
+msgid "Opening"
+msgstr "Apertura"
+
+msgid "Operate on Tag"
+msgstr "Operar en Etiqueta"
+
+msgid "Orig."
+msgstr "Orig."
+
+msgid "Origin"
+msgstr "Origen"
+
+msgid "Original Amount"
+msgstr "Monto Original"
+
+msgid "Original Currency"
+msgstr "Moneda Original"
+
+msgid "Outlier months compared against the yearly monthly average per tag (warning ≥ +25%, high ≥ +50% or z ≥ 1.5)."
+msgstr "Meses atípicos comparados contra el promedio mensual del año por etiqueta (alerta ≥ +25%, alta ≥ +50% o z ≥ 1.5)."
+
+msgid "Overall Runway"
+msgstr "Runway General"
+
+msgid "Oversight of accounts, balances, tags, and profile administration"
+msgstr "Supervisión de cuentas, saldos, etiquetas y administración de perfiles"
+
+msgid "PDF Reports"
+msgstr "Reportes PDF"
+
+msgid "Parallel Dollar / USDT"
+msgstr "Dólar Paralelo / USDT"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Password changed successfully! Now log in again"
+msgstr "¡Contraseña cambiada con éxito! Inicia sesión nuevamente"
+
+msgid "Passwords do not match."
+msgstr "Las contraseñas no coinciden."
+
+msgid "Period"
+msgstr "Período"
+
+msgid "Permissions & Status"
+msgstr "Permisos y Estado"
+
+msgid "Personal Data"
+msgstr "Datos Personales"
+
+msgid "Please enter your current password and choose a new password."
+msgstr "Por favor ingresa tu contraseña actual y elige una nueva contraseña."
+
+msgid "Please provide an exchange rate for %(code)s."
+msgstr "Por favor ingresa una tasa de cambio para %(code)s."
+
+msgid "Please select both currencies."
+msgstr "Por favor selecciona ambas monedas."
+
+msgid "Portfolio Demo"
+msgstr "Demo del Portafolio"
+
+msgid "Powerful Financial Features"
+msgstr "Funciones Financieras Potentes"
+
+msgid "Prev. Assigned"
+msgstr "Asig. Anterior"
+
+msgid "Print / PDF"
+msgstr "Imprimir / PDF"
+
+msgid "Provided credentials are invalid."
+msgstr "Las credenciales proporcionadas son inválidas."
+
+msgid "Quick range:"
+msgstr "Rango rápido:"
+
+msgid "Range"
+msgstr "Rango"
+
+msgid "Rate"
+msgstr "Tasa"
+
+msgid "Rates"
+msgstr "Tasas"
+
+msgid "Rates will be saved with this date for historical transaction conversion."
+msgstr "Las tasas quedarán registradas con esta fecha para la conversión histórica de transacciones."
+
+msgid "Reallocate"
+msgstr "Reubicar"
+
+msgid "Reallocate Funds from %(tag_name)s"
+msgstr "Reubicar Fondos de %(tag_name)s"
+
+msgid "Reassign"
+msgstr "Reasignar"
+
+msgid "Reassign Tag"
+msgstr "Reasignar Etiqueta"
+
+msgid "Received Amount"
+msgstr "Monto Recibido"
+
+msgid "Receiver Final Balance"
+msgstr "Saldo Final Destino"
+
+msgid "Ref."
+msgstr "Ref."
+
+msgid "Ref. Currency"
+msgstr "Moneda Ref."
+
+msgid "Reference"
+msgstr "Referencia"
+
+msgid "Reference (if traceable)"
+msgstr "Referencia (si es rastreable)"
+
+msgid "Reference Code"
+msgstr "Código de Referencia"
+
+msgid "Register Assignment"
+msgstr "Registrar Asignación"
+
+msgid "Register Exchange Rate"
+msgstr "Registrar Tasa de Cambio"
+
+msgid "Register Tag"
+msgstr "Registrar Etiqueta"
+
+msgid "Register Transaction"
+msgstr "Registrar Transacción"
+
+msgid "Register Transfer"
+msgstr "Registrar Transferencia"
+
+msgid "Registered Users"
+msgstr "Usuarios Registrados"
+
+msgid "Repeat New Password"
+msgstr "Repetir Nueva Contraseña"
+
+msgid "Repeat Password"
+msgstr "Repetir Contraseña"
+
+msgid "Repeat the password"
+msgstr "Repite la contraseña"
+
+msgid "Report"
+msgstr "Reporte"
+
+msgid "Reset Password"
+msgstr "Restablecer Contraseña"
+
+msgid "Ruble (RUB)"
+msgstr "Rublo (RUB)"
+
+msgid "Runway"
+msgstr "Runway"
+
+msgid "Russian Ruble"
+msgstr "Rublo Ruso"
+
+msgid "Same reference"
+msgstr "Misma referencia"
+
+msgid "Save & Update Rates"
+msgstr "Guardar y Actualizar Tasas"
+
+msgid "Save Changes"
+msgstr "Guardar Cambios"
+
+msgid "Save Exchange Rate"
+msgstr "Guardar Tasa de Cambio"
+
+msgid "Savings Rate (Period)"
+msgstr "Tasa de Ahorro (Período)"
+
+msgid "Seamlessly transfer funds between different accounts with automatic exchange rate fee deductions."
+msgstr "Transfiere fondos entre cuentas fácilmente con deducción automática de comisiones por tasa de cambio."
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Search tag or description..."
+msgstr "Buscar tag o descripción..."
+
+msgid "Search user, name, or email..."
+msgstr "Buscar usuario, nombre o correo..."
+
+msgid "Select Account"
+msgstr "Seleccionar Cuenta"
+
+msgid "Select Tag"
+msgstr "Seleccionar Etiqueta"
+
+msgid "Select a month"
+msgstr "Selecciona un mes"
+
+msgid "Select a year"
+msgstr "Selecciona un año"
+
+msgid "Select two different currencies to compare."
+msgstr "Selecciona dos monedas diferentes para comparar."
+
+msgid "Send Funds"
+msgstr "Enviar Fondos"
+
+msgid "Sender Balance"
+msgstr "Saldo Origen"
+
+msgid "Sender Final Balance"
+msgstr "Saldo Final Origen"
+
+msgid "Sent Amount"
+msgstr "Monto Enviado"
+
+msgid "Sep"
+msgstr "Sep"
+
+msgid "September"
+msgstr "Septiembre"
+
+msgid "Short description of this account"
+msgstr "Breve descripción de esta cuenta"
+
+msgid "Sign Up"
+msgstr "Registrarse"
+
+msgid "Sign in to manage your financial accounts"
+msgstr "Inicia sesión para gestionar tus cuentas financieras"
+
+msgid "Smart, multi-currency personal finance management app"
+msgstr "Aplicación inteligente de finanzas personales multimoneda"
+
+msgid "Source and destination tags are the same."
+msgstr "Las etiquetas de origen y destino son iguales."
+
+msgid "Spent"
+msgstr "Gastado"
+
+msgid "Spent This Month"
+msgstr "Gastado Este Mes"
+
+msgid "Spiky"
+msgstr "Con Picos"
+
+msgid "Stable"
+msgstr "Estable"
+
+msgid "Staff"
+msgstr "Staff"
+
+msgid "Start Balance"
+msgstr "Saldo Inicial"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "Status / Role"
+msgstr "Estado / Rol"
+
+msgid "Successfully reallocated %(amount)s %(code)s of %(tag)s to %(account)s."
+msgstr "Se reubicaron exitosamente %(amount)s %(code)s de %(tag)s hacia %(account)s."
+
+msgid "Successfully reassigned tag %(tag1)s to %(tag2)s."
+msgstr "Se reasignó exitosamente la etiqueta %(tag1)s a %(tag2)s."
+
+msgid "Successfully updated exchange rates for %(count)s currencies (%(pairs)s pairs) on %(date)s."
+msgstr "Se actualizaron exitosamente las tasas de cambio para %(count)s monedas (%(pairs)s pares) en la fecha %(date)s."
+
+msgid "Super"
+msgstr "Super"
+
+msgid "Superuser"
+msgstr "Superuser"
+
+msgid "Superusers"
+msgstr "Superusuarios"
+
+msgid "Swap pair"
+msgstr "Invertir par"
+
+msgid "TOTAL"
+msgstr "TOTAL"
+
+msgid "Tag"
+msgstr "Etiqueta"
+
+msgid "Tag Cash Flow Report"
+msgstr "Reporte de Flujo por Tag"
+
+msgid "Tag Name"
+msgstr "Nombre de la Etiqueta"
+
+msgid "Tagging Coverage"
+msgstr "Cobertura Etiquetado"
+
+msgid "Tags"
+msgstr "Etiquetas"
+
+msgid "Tether USD (Parallel)"
+msgstr "Tether USD (Paralelo)"
+
+msgid "The Account has been updated successfully."
+msgstr "La cuenta ha sido actualizada exitosamente."
+
+msgid "The Transaction has been made successfully."
+msgstr "La transacción ha sido realizada exitosamente."
+
+msgid "The Transaction has been updated successfully."
+msgstr "La transacción ha sido actualizada exitosamente."
+
+msgid "The account has been created successfully."
+msgstr "La cuenta ha sido creada exitosamente."
+
+msgid "The account has been deleted successfully."
+msgstr "La cuenta ha sido eliminada exitosamente."
+
+msgid "The account you are trying to delete does not exist."
+msgstr "La cuenta que intentas eliminar no existe."
+
+msgid "The amount for tag %(tag)s cannot be negative."
+msgstr "El monto para la etiqueta %(tag)s no puede ser negativo."
+
+msgid "The currencies must be different."
+msgstr "Las monedas deben ser diferentes."
+
+msgid "The current password you introduced is not correct."
+msgstr "La contraseña actual que ingresaste no es correcta."
+
+msgid "The destination account does not exist or you do not have permission to access it."
+msgstr "La cuenta destino no existe o no tienes permiso para acceder a ella."
+
+msgid "The new passwords do not match."
+msgstr "Las nuevas contraseñas no coinciden."
+
+msgid "The new passwords must match."
+msgstr "Las nuevas contraseñas deben coincidir."
+
+msgid "The password and the repeated password must be equal."
+msgstr "La contraseña y su confirmación deben ser iguales."
+
+msgid "The password must be at least 8 characters long."
+msgstr "La contraseña debe tener al menos 8 caracteres."
+
+msgid "The requested amount (%(req)s %(code)s) exceeds %(account)s's available unassigned balance (%(avail)s %(code)s)."
+msgstr "El monto solicitado (%(req)s %(code)s) excede el saldo disponible sin asignar de %(account)s (%(avail)s %(code)s)."
+
+msgid "The requested amount (%(req)s %(code)s) exceeds total funds available in other accounts for tag %(tag)s (%(avail)s %(code)s)."
+msgstr "El monto solicitado (%(req)s %(code)s) excede los fondos totales disponibles en otras cuentas para la etiqueta %(tag)s (%(avail)s %(code)s)."
+
+msgid "The tag %(tag)s has no funds in other accounts to reallocate."
+msgstr "La etiqueta %(tag)s no tiene fondos en otras cuentas para reubicar."
+
+msgid "The tag has been created successfully."
+msgstr "La etiqueta ha sido creada exitosamente."
+
+msgid "The tag has been updated successfully."
+msgstr "La etiqueta ha sido actualizada exitosamente."
+
+msgid "The total assigned amount (%(assigned)s %(code)s) cannot exceed the account balance (%(balance)s %(code)s)."
+msgstr "El monto total asignado (%(assigned)s %(code)s) no puede exceder el saldo de la cuenta (%(balance)s %(code)s)."
+
+msgid "The transfer was successful."
+msgstr "La transferencia fue exitosa."
+
+msgid "There are no referenced transactions with the reference code <b>%(ref)s</b> in other accounts"
+msgstr "No hay transacciones referenciadas con el código <b>%(ref)s</b> en otras cuentas"
+
+msgid "This is not considered when calculating current balance, it is just an indicator."
+msgstr "Esto no se considera al calcular el saldo actual, es solo un indicador."
+
+msgid "This transaction doesn't have a reference code assigned."
+msgstr "Esta transacción no tiene un código de referencia asignado."
+
+msgid "This user has no registered accounts."
+msgstr "Este usuario no tiene cuentas registradas."
+
+msgid "This user has no registered tags."
+msgstr "Este usuario no tiene etiquetas registradas."
+
+msgid "To"
+msgstr "Hasta"
+
+msgid "To Account"
+msgstr "Cuenta Destino"
+
+msgid "Today"
+msgstr "Hoy"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "Total After Changes"
+msgstr "Total Después de Cambios"
+
+msgid "Total Assigned"
+msgstr "Total Asignado"
+
+msgid "Total Assigned Tag"
+msgstr "Total Asignado a Etiqueta"
+
+msgid "Total Available"
+msgstr "Total Disponible"
+
+msgid "Total Balance"
+msgstr "Balance Total"
+
+msgid "Total CashFlow"
+msgstr "Flujo de Caja Total"
+
+msgid "Total Expenses"
+msgstr "Total Gastos"
+
+msgid "Total Expenses (-)"
+msgstr "Total Salidas (-)"
+
+msgid "Total Income"
+msgstr "Total Ingresos"
+
+msgid "Total Income (+)"
+msgstr "Total Entradas (+)"
+
+msgid "Total Liquidity"
+msgstr "Liquidez Total"
+
+msgid "Total On Hold"
+msgstr "Total en Espera"
+
+msgid "Total Referenced Transactions: %(count)s"
+msgstr "Total de Transacciones Referenciadas: %(count)s"
+
+msgid "Totals"
+msgstr "Totales"
+
+msgid "Transaction Type"
+msgstr "Tipo de Transacción"
+
+msgid "Transactions"
+msgstr "Transacciones"
+
+msgid "Transfer"
+msgstr "Transferencia"
+
+msgid "Transfer Validation Error"
+msgstr "Error de Validación de Transferencia"
+
+msgid "Transfer all assigned funds from %(tag_name)s to another tag across all accounts safely."
+msgstr "Transfiere de forma segura todos los fondos asignados de %(tag_name)s a otra etiqueta en todas las cuentas."
+
+msgid "Try changing the month, year, or enabling internal transfers."
+msgstr "Prueba cambiando el mes, el año o habilitando transferencias internas."
+
+msgid "Turkish Lira"
+msgstr "Lira Turca"
+
+msgid "Txs"
+msgstr "Txs"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Unassigned"
+msgstr "Sin Asignar"
+
+msgid "Unknown error"
+msgstr "Error desconocido"
+
+msgid "Untagged"
+msgstr "Sin tag"
+
+msgid "Until Date"
+msgstr "Fecha Hasta"
+
+msgid "Update Account"
+msgstr "Actualizar Cuenta"
+
+msgid "Update All Rates"
+msgstr "Actualizar Todas las Tasas"
+
+msgid "Update Exchange Rates"
+msgstr "Actualizar Tasas de Cambio"
+
+msgid "Update Tag"
+msgstr "Actualizar Etiqueta"
+
+msgid "Update Transaction"
+msgstr "Actualizar Transacción"
+
+msgid "Update foreign exchange rates relative to the Dollar (USD) and generate cross-currency pairs"
+msgstr "Actualiza las tasas de cambio respecto al Dólar (USD) y genera los pares cruzados"
+
+msgid "User"
+msgstr "Usuario"
+
+msgid "User '%(name)s' data updated successfully."
+msgstr "Datos del usuario '%(name)s' actualizados correctamente."
+
+msgid "Username"
+msgstr "Usuario"
+
+msgid "Username already exists."
+msgstr "El nombre de usuario ya existe."
+
+msgid "Users"
+msgstr "Usuarios"
+
+msgid "Variable"
+msgstr "Variable"
+
+msgid "Venezuelan Bolívar"
+msgstr "Bolívar Venezolano"
+
+msgid "View"
+msgstr "Ver"
+
+msgid "View Accounts breakdown"
+msgstr "Ver desglose de Cuentas"
+
+msgid "View Transactions"
+msgstr "Ver Transacciones"
+
+msgid "View data"
+msgstr "Ver datos"
+
+msgid "View details"
+msgstr "Ver detalles"
+
+msgid "Visible"
+msgstr "Visible"
+
+msgid "Visible accounts grouped by currency · Total equivalent in %(mc)s using active rates"
+msgstr "Cuentas visibles agrupadas por divisa · Total equivalente en %(mc)s con tasas activas"
+
+msgid "Volatile"
+msgstr "Volátil"
+
+msgid "Voucher"
+msgstr "Comprobante"
+
+msgid "Voucher (PDF, JPG, PNG)"
+msgstr "Comprobante (PDF, JPG, PNG)"
+
+msgid "Voucher file not found."
+msgstr "Archivo del comprobante no encontrado."
+
+msgid "Voucher not found."
+msgstr "Comprobante no encontrado."
+
+msgid "Vs Dollar (USD)"
+msgstr "Vs Dólar (USD)"
+
+msgid "Welcome Back"
+msgstr "Bienvenido de nuevo"
+
+msgid "Welcome back,"
+msgstr "Bienvenido de nuevo,"
+
+msgid "Year"
+msgstr "Año"
+
+msgid "Year:"
+msgstr "Año:"
+
+msgid "Yearly (by month)"
+msgstr "Anual (por mes)"
+
+msgid "Yearly PDF"
+msgstr "PDF Anual"
+
+msgid "Yearly Report (PDF)"
+msgstr "Reporte Anual (PDF)"
+
+msgid "Yearly Transaction Report"
+msgstr "Reporte Anual de Transacciones"
+
+msgid "Yearly detail broken down by month: <span class=\"text-white font-semibold\">%(y)s</span>"
+msgstr "Detalle anual desglosado por mes: <span class=\"text-white font-semibold\">%(y)s</span>"
+
+msgid "Yearly monthly avg."
+msgstr "Prom. mensual anual"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "You cannot remove your own superuser role or deactivate yourself."
+msgstr "No puedes quitarte a ti mismo el rol de superusuario ni desactivarte."
+
+msgid "You do not have permission to access this voucher."
+msgstr "No tienes permiso para acceder a este comprobante."
+
+msgid "You do not have permission to view this transaction."
+msgstr "No tienes permiso para ver esta transacción."
+
+msgid "You don't have any declared tags yet."
+msgstr "No tienes etiquetas declaradas aún."
+
+msgid "You have no visible accounts with a registered balance."
+msgstr "No tienes cuentas visibles con balance registrado."
+
+msgid "Your Accounts"
+msgstr "Tus Cuentas"
+
+msgid "Your account has been created successfully. Now log in."
+msgstr "Tu cuenta ha sido creada exitosamente. Ahora inicia sesión."
+
+msgid "Your account will start with this balance (0.00 if left empty)."
+msgstr "Tu cuenta iniciará con este saldo (0.00 si se deja vacío)."
+
+msgid "Your tags have been successfully updated."
+msgstr "Tus etiquetas han sido actualizadas exitosamente."
+
+msgid "Yuan (CNY)"
+msgstr "Yuan (CNY)"
+
+msgid "Z-Score"
+msgstr "Z-Score"
+
+msgid "acct(s)"
+msgstr "cta(s)"
+
+msgid "e.g. 1.05"
+msgstr "ej. 1.05"
+
+msgid "e.g. Groceries, Subscriptions, Rent"
+msgstr "ej. Mercado, Suscripciones, Alquiler"
+
+msgid "e.g. Main Savings, Checking Account"
+msgstr "ej. Ahorros Principal, Cuenta Corriente"
+
+msgid "e.g.: 1007.3866"
+msgstr "ej.: 1007.3866"
+
+msgid "e.g.: 11.1719"
+msgstr "ej.: 11.1719"
+
+msgid "e.g.: 1146.95"
+msgstr "ej.: 1146.95"
+
+msgid "e.g.: 137.5233"
+msgstr "ej.: 137.5233"
+
+msgid "e.g.: 18.2102"
+msgstr "ej.: 18.2102"
+
+msgid "e.g.: 916.6477"
+msgstr "ej.: 916.6477"
+
+msgid "fees/taxes"
+msgstr "comis./imp."
+
+msgid "hidden"
+msgstr "ocult."
+
+msgid "mo"
+msgstr "mes"
+
+msgid "months"
+msgstr "meses"
+
+msgid "vs last month"
+msgstr "vs mes pasado"
+
+msgid "σ / μ monthly"
+msgstr "σ / μ mensual"
+
+msgid "(No Account / Reconciliation)"
+msgstr "(Sin Cuenta / Conciliación)"
+
+msgid "Account & Transaction Cash Flow Report"
+msgstr "Reporte de Flujo de Caja por Cuenta y Transacciones"
+
+msgid "Account Indicators"
+msgstr "Indicadores por Cuenta"
+
+msgid "Active Accounts"
+msgstr "Cuentas Activas"
+
+msgid "All Expenses (-)"
+msgstr "Todas las Salidas (-)"
+
+msgid "All Income (+)"
+msgstr "Todas las Entradas (+)"
+
+msgid "All Tags"
+msgstr "Todas las Etiquetas"
+
+msgid "All Visible Accounts"
+msgstr "Todas las Cuentas Visibles"
+
+msgid "All tags"
+msgstr "Todas las etiquetas"
+
+msgid "All visible accounts"
+msgstr "Todas las cuentas visibles"
+
+msgid "All visible accounts (%(count)s)"
+msgstr "Todas las cuentas visibles (%(count)s)"
+
+msgid "Average External Expenses & Health Indicators by Account"
+msgstr "Gastos Externos Promedio e Indicadores de Salud por Cuenta"
+
+msgid "Balance"
+msgstr "Saldo"
+
+msgid "Base"
+msgstr "Base"
+
+msgid "Breakdown by Account"
+msgstr "Detalle por Cuenta"
+
+msgid "CashFlow — Detailed Transactions Report (%(d1)s to %(d2)s)"
+msgstr "CashFlow — Reporte Detallado de Transacciones (%(d1)s a %(d2)s)"
+
+msgid "Comparison of each account's monthly expenses against its previous 3 active months average (warning ≥ +25%, high ≥ +50% or z ≥ 1.5)."
+msgstr "Comparación de los gastos mensuales de cada cuenta frente al promedio de sus 3 meses activos anteriores (alerta ≥ +25%, alta ≥ +50% o z ≥ 1.5)."
+
+msgid "Count"
+msgstr "Cantidad"
+
+msgid "Detailed Period (PDF / XLSX)"
+msgstr "Período Detallado (PDF / XLSX)"
+
+msgid "Download PDF"
+msgstr "Descargar PDF"
+
+msgid "Download XLSX (Excel)"
+msgstr "Descargar XLSX (Excel)"
+
+msgid "Effective External Expenses"
+msgstr "Salidas Externas Efectivas"
+
+msgid "Effective External Income"
+msgstr "Entradas Externas Efectivas"
+
+msgid "Effective External Net Flow"
+msgstr "Flujo Neto Externo Efectivo"
+
+msgid "Expense Distribution by Account"
+msgstr "Distribución de Salidas por Cuenta"
+
+msgid "Export %(name)s Transactions"
+msgstr "Exportar Transacciones de %(name)s"
+
+msgid "Export All Transactions"
+msgstr "Exportar Todas las Transacciones"
+
+msgid "Export PDF / XLSX"
+msgstr "Exportar PDF / XLSX"
+
+msgid "Exports every individual transaction in the selected range with native currency, historical rate, and main-currency equivalent for external analysis."
+msgstr "Exporta cada transacción individual del rango seleccionado con moneda nativa, tasa histórica y equivalente en moneda principal para análisis externos."
+
+msgid "Exports every transaction for this account in the selected date range with historical rate and main-currency equivalent."
+msgstr "Exporta cada transacción de esta cuenta en el rango de fechas seleccionado con tasa histórica y equivalente en moneda principal."
+
+msgid "Ext. Net Flow"
+msgstr "Flujo Neto Ext."
+
+msgid "Flags"
+msgstr "Marcas"
+
+msgid "Generated"
+msgstr "Generado"
+
+msgid "Generated by %(user)s on %(date)s"
+msgstr "Generado por %(user)s el %(date)s"
+
+msgid "Hold"
+msgstr "Espera"
+
+msgid "In"
+msgstr "Ent."
+
+msgid "Include on hold"
+msgstr "Incluir en espera"
+
+msgid "Include opening"
+msgstr "Incluir apertura"
+
+msgid "Indicators"
+msgstr "Indicadores"
+
+msgid "Indicators & Report"
+msgstr "Indicadores y Reporte"
+
+msgid "Int"
+msgstr "Int"
+
+msgid "Internal Transfer Share"
+msgstr "Proporción de Transferencias Internas"
+
+msgid "Internal Transfers Volume"
+msgstr "Volumen de Transferencias Internas"
+
+msgid "Internal Vol."
+msgstr "Vol. Interno"
+
+msgid "Metric"
+msgstr "Métrica"
+
+msgid "Net Cash Flow (All)"
+msgstr "Flujo de Caja Neto (Todo)"
+
+msgid "Net Flow (All)"
+msgstr "Flujo Neto (Todo)"
+
+msgid "No transactions found for the selected filters."
+msgstr "No se encontraron transacciones para los filtros seleccionados."
+
+msgid "No transactions found for the selected period and filters."
+msgstr "No se encontraron transacciones para el período y filtros seleccionados."
+
+msgid "No transactions recorded for this account in the selected period."
+msgstr "No hay transacciones registradas para esta cuenta en el período seleccionado."
+
+msgid "No visible accounts found."
+msgstr "No se encontraron cuentas visibles."
+
+msgid "On Hold Volume"
+msgstr "Volumen en Espera"
+
+msgid "Open"
+msgstr "Apert."
+
+msgid "Opening Balances Volume"
+msgstr "Volumen de Saldos de Apertura"
+
+msgid "Out"
+msgstr "Sal."
+
+msgid "Outlier months compared against each account's yearly monthly average (warning ≥ +25%, high ≥ +50% or z ≥ 1.5)."
+msgstr "Meses atípicos comparados contra el promedio mensual anual de cada cuenta (alerta ≥ +25%, alta ≥ +50% o z ≥ 1.5)."
+
+msgid "PDF (All Txs)"
+msgstr "PDF (Todas)"
+
+msgid "Page %(p)s"
+msgstr "Página %(p)s"
+
+msgid "Period KPIs"
+msgstr "KPIs del Período"
+
+msgid "Please configure a main currency before viewing account indicators."
+msgstr "Por favor configura una moneda principal antes de ver los indicadores por cuenta."
+
+msgid "Please configure a main currency first."
+msgstr "Por favor configura una moneda principal primero."
+
+msgid "Print"
+msgstr "Imprimir"
+
+msgid "Search account, tag, or description..."
+msgstr "Buscar cuenta, tag o descripción..."
+
+msgid "Signed Amount (%(code)s)"
+msgstr "Monto con Signo (%(code)s)"
+
+msgid "Summary"
+msgstr "Resumen"
+
+msgid "Summary — %(d1)s to %(d2)s (%(mc)s)"
+msgstr "Resumen — %(d1)s a %(d2)s (%(mc)s)"
+
+msgid "TOTAL (%(count)s transactions)"
+msgstr "TOTAL (%(count)s transacciones)"
+
+msgid "Tag / Desc."
+msgstr "Etiqueta / Desc."
+
+msgid "Tag Indicators"
+msgstr "Indicadores por Tag"
+
+msgid "Total Ext."
+msgstr "Total Ext."
+
+msgid "Try changing the month, year, account, or enabling internal transfers."
+msgstr "Prueba cambiando el mes, el año, la cuenta o habilitando transferencias internas."
+
+msgid "Breakdown by Tag"
+msgstr "Detalle por Etiqueta"
+
+msgid "Income vs. Expenses by Account"
+msgstr "Entradas vs. Salidas por Cuenta"
+
+msgid "Net Cash Flow by Account"
+msgstr "Flujo de Caja Neto por Cuenta"
+
+msgid "Orig. Amount"
+msgstr "Monto Orig."
+
+msgid "Orig. Currency"
+msgstr "Moneda Orig."
+
+msgid "Month-End Closing Balance Evolution (%(y)s)"
+msgstr "Evolución de Saldos al Cierre de Cada Mes (%(y)s)"
+
+msgid "Closing Balance"
+msgstr "Saldo al Cierre"
+
+msgid "Closing Balance (%(code)s)"
+msgstr "Saldo al Cierre (%(code)s)"
+
+msgid "Start"
+msgstr "Inicio"
+
+msgid "Latest"
+msgstr "Último"
+
+msgid "MoM Change"
+msgstr "Var. Mensual"
+
+msgid "Native closing balance:"
+msgstr "Saldo nativo al cierre:"
+
+msgid "Calculated from transactions & historical month-end exchange rates"
+msgstr "Calculado con transacciones y tasas históricas al cierre de cada mes"
+
+msgid "%(c)s mo over goal"
+msgstr "%(c)s mes(es) sobre meta"
+
+msgid "12-month history of assigned & spent balances per tag (%(cnt)s snapshots across %(nm)s months)"
+msgstr "Historial de 12 meses de saldos asignados y gastados por etiqueta (%(cnt)s registros en %(nm)s meses)"
+
+msgid "Assigned & Spent"
+msgstr "Asignado y Gastado"
+
+msgid "Assigned (%(code)s)"
+msgstr "Asignado (%(code)s)"
+
+msgid "Assigned Balance History Matrix (%(y)s)"
+msgstr "Matriz Histórica de Saldo Asignado (%(y)s)"
+
+msgid "Assigned Matrix"
+msgstr "Matriz Asignado"
+
+msgid "Assigned Only"
+msgstr "Solo Asignado"
+
+msgid "Avg."
+msgstr "Prom."
+
+msgid "Avg. / Mo"
+msgstr "Prom. / Mes"
+
+msgid "Exceeded monthly goal"
+msgstr "Superó la meta mensual"
+
+msgid "Goal Coverage"
+msgstr "Cobertura de Meta"
+
+msgid "Latest Assigned"
+msgstr "Último Asignado"
+
+msgid "Live Tx"
+msgstr "Tx en Vivo"
+
+msgid "Live external transactions (no TagHistory snapshot)"
+msgstr "Transacciones externas en vivo (sin registro en TagHistory)"
+
+msgid "Max"
+msgstr "Máx"
+
+msgid "Min"
+msgstr "Mín"
+
+msgid "MoM Assigned Δ"
+msgstr "Var. Asignado Δ"
+
+msgid "Monthly Total Assigned vs. Spent"
+msgstr "Total Mensual Asignado vs. Gastado"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Over Goal"
+msgstr "Sobre Meta"
+
+msgid "Peak Assigned"
+msgstr "Pico Asignado"
+
+msgid "Please configure a main currency before viewing tag history."
+msgstr "Por favor configura una moneda principal antes de ver el historial de etiquetas."
+
+msgid "Remaining"
+msgstr "Restante"
+
+msgid "Search tag..."
+msgstr "Buscar etiqueta..."
+
+msgid "Show Metrics"
+msgstr "Mostrar Métricas"
+
+msgid "Snapshots from TagHistory · Dashes (-) indicate months with no recorded snapshot."
+msgstr "Registros de TagHistory · Los guiones (-) indican meses sin snapshot registrado."
+
+msgid "Source"
+msgstr "Origen"
+
+msgid "Spent (%(code)s)"
+msgstr "Gastado (%(code)s)"
+
+msgid "Spent Amount History Matrix (%(y)s)"
+msgstr "Matriz Histórica de Montos Gastados (%(y)s)"
+
+msgid "Spent Matrix"
+msgstr "Matriz Gastado"
+
+msgid "Spent Only"
+msgstr "Solo Gastado"
+
+msgid "Tag Evolution Across the Year"
+msgstr "Evolución de la Etiqueta en el Año"
+
+msgid "Tag Yearly History Report (%(y)s)"
+msgstr "Reporte Histórico Anual por Etiqueta (%(y)s)"
+
+msgid "Tag Yearly History — Assigned (%(y)s, %(mc)s)"
+msgstr "Historial Anual de Etiquetas — Asignado (%(y)s, %(mc)s)"
+
+msgid "Tag Yearly History — Spent (%(y)s, %(mc)s)"
+msgstr "Historial Anual de Etiquetas — Gastado (%(y)s, %(mc)s)"
+
+msgid "Tags Tracked"
+msgstr "Etiquetas Seguimiento"
+
+msgid "Top Tags Evolution"
+msgstr "Evolución de Etiquetas Principales"
+
+msgid "Total Spent"
+msgstr "Total Gastado"
+
+msgid "Total Spent (Year)"
+msgstr "Total Gastado (Año)"
+
+msgid "Uses TagHistory.spent when available, otherwise live external expenses."
+msgstr "Usa TagHistory.spent cuando está disponible; en caso contrario, gastos externos en vivo."
+
+msgid "Uses TagHistory.spent when recorded; asterisk (*) indicates live external expenses for months missing a snapshot."
+msgstr "Usa TagHistory.spent cuando existe; el asterisco (*) indica gastos externos en vivo para meses sin registro."
+
+msgid "View transactions in Cash Flow Report"
+msgstr "Ver transacciones en Reporte de Flujo"
+
+msgid "Yearly History"
+msgstr "Historial Anual"
+
+msgid "Yearly History Detail by Tag"
+msgstr "Detalle Histórico Anual por Etiqueta"
+
+msgid "Yearly Tag History"
+msgstr "Historial Anual de Etiquetas"
+
+msgid "snapshots"
+msgstr "registros"
+
+msgid "Δ Year"
+msgstr "Δ Año"

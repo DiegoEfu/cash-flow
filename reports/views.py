@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext as _
 
 from reports.pdf import *
 from reports.detailed_export import (
@@ -136,7 +137,7 @@ def detailed_transactions_export(request):
     as either a landscape PDF (?format=pdf) or multi-sheet Excel workbook (?format=xlsx).
     """
     if not getattr(request.user, 'main_currency', None):
-        return HttpResponseForbidden("Please configure a main currency first.")
+        return HttpResponseForbidden(_("Please configure a main currency first."))
 
     fmt = (request.GET.get('format') or 'pdf').lower()
     dataset = build_detailed_transactions_dataset(request)

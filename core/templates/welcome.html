@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static i18n %}
 
 {% block content %}
 <div class="space-y-12 py-4">
@@ -12,7 +12,7 @@
             CashFlow
         </h1>
         <p class="text-base sm:text-lg text-gray-400 font-medium">
-            Smart, multi-currency personal finance management app
+            {% trans "Smart, multi-currency personal finance management app" %}
         </p>
     </div>
 
@@ -21,10 +21,10 @@
     <div class="space-y-6">
         <div class="flex items-center justify-between">
             <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                <span>Welcome back,</span>
+                <span>{% trans "Welcome back," %}</span>
                 <span class="text-primary">{{request.user.get_full_name|default:request.user.username}}!</span>
             </h2>
-            <span class="badge badge-primary badge-outline text-xs px-3 py-2 font-mono">Main: {{request.user.main_currency.currency.code}}</span>
+            <span class="badge badge-primary badge-outline text-xs px-3 py-2 font-mono">{% trans "Main" %}: {{request.user.main_currency.currency.code}}</span>
         </div>
 
         {% with currency=request.user.main_currency.currency.code %}
@@ -32,7 +32,7 @@
             <!-- Current Balance -->
             <div class="card glass-card rounded-3xl p-6 shadow-xl space-y-2 hover:border-primary/40 transition-all duration-300 group">
                 <div class="flex items-center justify-between text-gray-400 text-xs font-semibold uppercase tracking-wider">
-                    <span>Current Balance</span>
+                    <span>{% trans "Current Balance" %}</span>
                     <div class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     </div>
@@ -40,18 +40,18 @@
                 <div class="text-2xl sm:text-3xl font-extrabold text-white font-mono">
                     {{currency}} {{balance|floatformat:2}}
                 </div>
-                <div class="text-xs text-gray-400 font-medium tooltip text-left cursor-help" data-tip="Last Month: {{currency}} {{balance_last_month}}">
+                <div class="text-xs text-gray-400 font-medium tooltip text-left cursor-help" data-tip="{% trans 'Last Month' %}: {{currency}} {{balance_last_month}}">
                     <span class="badge badge-sm font-mono {% if percentage_balance >= 0 %}badge-success{% else %}badge-error{% endif %}">
                         {{percentage_balance|default:'-'}}%
                     </span>
-                    <span class="ml-1 opacity-80">vs last month</span>
+                    <span class="ml-1 opacity-80">{% trans "vs last month" %}</span>
                 </div>
             </div>
 
             <!-- Income of this Month -->
             <div class="card glass-card rounded-3xl p-6 shadow-xl space-y-2 hover:border-success/40 transition-all duration-300 group">
                 <div class="flex items-center justify-between text-gray-400 text-xs font-semibold uppercase tracking-wider">
-                    <span>Income This Month</span>
+                    <span>{% trans "Income This Month" %}</span>
                     <div class="w-8 h-8 rounded-xl bg-success/10 text-success flex items-center justify-center group-hover:scale-110 transition-transform">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12"></path></svg>
                     </div>
@@ -59,18 +59,18 @@
                 <div class="text-2xl sm:text-3xl font-extrabold text-success font-mono">
                     {{currency}} {{current_month_income|floatformat:2}}
                 </div>
-                <div class="text-xs text-success font-medium tooltip text-left cursor-help" data-tip="Last Month: {{currency}} {{income_last_month}}">
+                <div class="text-xs text-success font-medium tooltip text-left cursor-help" data-tip="{% trans 'Last Month' %}: {{currency}} {{income_last_month}}">
                     <span class="badge badge-sm badge-success font-mono">
                         {{percentage_income|default:'-'}}%
                     </span>
-                    <span class="ml-1 opacity-80">vs last month</span>
+                    <span class="ml-1 opacity-80">{% trans "vs last month" %}</span>
                 </div>
             </div>
 
             <!-- Expenses of this Month -->
             <div class="card glass-card rounded-3xl p-6 shadow-xl space-y-2 hover:border-warning/40 transition-all duration-300 group">
                 <div class="flex items-center justify-between text-gray-400 text-xs font-semibold uppercase tracking-wider">
-                    <span>Expenses This Month</span>
+                    <span>{% trans "Expenses This Month" %}</span>
                     <div class="w-8 h-8 rounded-xl bg-warning/10 text-warning flex items-center justify-center group-hover:scale-110 transition-transform">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6"></path></svg>
                     </div>
@@ -78,18 +78,18 @@
                 <div class="text-2xl sm:text-3xl font-extrabold text-warning font-mono">
                     {{currency}} {{current_month_expense|floatformat:2}}
                 </div>
-                <div class="text-xs text-warning font-medium tooltip text-left cursor-help" data-tip="Last Month: {{currency}} {{expense_last_month}}">
+                <div class="text-xs text-warning font-medium tooltip text-left cursor-help" data-tip="{% trans 'Last Month' %}: {{currency}} {{expense_last_month}}">
                     <span class="badge badge-sm badge-warning font-mono">
                         {{percentage_expense|default:'-'}}%
                     </span>
-                    <span class="ml-1 opacity-80">vs last month</span>
+                    <span class="ml-1 opacity-80">{% trans "vs last month" %}</span>
                 </div>
             </div>
 
             <!-- Net CashFlow -->
             <div class="card glass-card rounded-3xl p-6 shadow-xl space-y-2 hover:border-info/40 transition-all duration-300 group">
                 <div class="flex items-center justify-between text-gray-400 text-xs font-semibold uppercase tracking-wider">
-                    <span>Net CashFlow</span>
+                    <span>{% trans "Net CashFlow" %}</span>
                     <div class="w-8 h-8 rounded-xl bg-info/10 text-info flex items-center justify-center group-hover:scale-110 transition-transform">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
                     </div>
@@ -97,11 +97,11 @@
                 <div class="text-2xl sm:text-3xl font-extrabold text-info font-mono">
                     {{currency}} {{cash_flow|floatformat:2}}
                 </div>
-                <div class="text-xs text-info font-medium tooltip text-left cursor-help" data-tip="Last Month: {{currency}} {{cash_flow_last_month}}">
+                <div class="text-xs text-info font-medium tooltip text-left cursor-help" data-tip="{% trans 'Last Month' %}: {{currency}} {{cash_flow_last_month}}">
                     <span class="badge badge-sm badge-info font-mono">
                         {{percentage_cash_flow|default:'-'}}%
                     </span>
-                    <span class="ml-1 opacity-80">vs last month</span>
+                    <span class="ml-1 opacity-80">{% trans "vs last month" %}</span>
                 </div>
             </div>
         </div>
@@ -111,15 +111,15 @@
         <div class="flex flex-wrap gap-4 justify-center pt-2">
             <a href="{% url 'account_list' %}" class="btn btn-success rounded-2xl px-6 shadow-lg shadow-success/20 hover:shadow-success/40 gap-2 font-semibold">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
-                Manage Accounts
+                {% trans "Manage Accounts" %}
             </a>
             <a href="{% url 'general_transactions_list' %}" class="btn btn-primary rounded-2xl px-6 shadow-lg shadow-primary/20 hover:shadow-primary/40 gap-2 font-semibold">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
-                View Transactions
+                {% trans "View Transactions" %}
             </a>
             <a href="{% url 'tag_list' %}" class="btn btn-warning rounded-2xl px-6 shadow-lg shadow-warning/20 hover:shadow-warning/40 gap-2 font-semibold">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
-                Manage Tags
+                {% trans "Manage Tags" %}
             </a>
         </div>
     </div>
@@ -127,10 +127,10 @@
     <!-- Guest Hero Actions -->
     <div class="flex flex-wrap justify-center gap-4 py-4">
         <a href="{% url 'sign_up_view' %}" class="btn btn-primary btn-lg rounded-2xl px-8 shadow-xl shadow-primary/30 hover:shadow-primary/50 font-bold">
-            Get Started Now
+            {% trans "Get Started Now" %}
         </a>
         <a href="{% url 'login' %}" class="btn btn-ghost btn-lg border border-white/10 rounded-2xl px-8 hover:bg-base-200 font-bold">
-            Log In
+            {% trans "Log In" %}
         </a>
     </div>
     {% endif %}
@@ -140,8 +140,8 @@
     <!-- Feature Cards Section -->
     <div class="space-y-6">
         <div class="text-center space-y-2">
-            <h2 class="text-3xl font-extrabold text-white">Powerful Financial Features</h2>
-            <p class="text-sm text-gray-400">Everything you need to analyze, track, and optimize your money</p>
+            <h2 class="text-3xl font-extrabold text-white">{% trans "Powerful Financial Features" %}</h2>
+            <p class="text-sm text-gray-400">{% trans "Everything you need to analyze, track, and optimize your money" %}</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -151,9 +151,9 @@
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-lg font-bold text-white">Multi-Currency Management</h3>
+                        <h3 class="text-lg font-bold text-white">{% trans "Multi-Currency Management" %}</h3>
                         <p class="text-xs text-gray-400 leading-relaxed">
-                            Maintain accounts in USD, EUR, GBP, or any preferred local currency with automatic exchange rate conversion.
+                            {% trans "Maintain accounts in USD, EUR, GBP, or any preferred local currency with automatic exchange rate conversion." %}
                         </p>
                     </div>
                 </div>
@@ -165,9 +165,9 @@
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-lg font-bold text-white">Budgeting & Tag Allocation</h3>
+                        <h3 class="text-lg font-bold text-white">{% trans "Budgeting & Tag Allocation" %}</h3>
                         <p class="text-xs text-gray-400 leading-relaxed">
-                            Allocate money across tags, set monthly goals, and trace spending across multiple accounts effortlessly.
+                            {% trans "Allocate money across tags, set monthly goals, and trace spending across multiple accounts effortlessly." %}
                         </p>
                     </div>
                 </div>
@@ -179,9 +179,9 @@
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-lg font-bold text-white">Financial Reports & Exports</h3>
+                        <h3 class="text-lg font-bold text-white">{% trans "Financial Reports & Exports" %}</h3>
                         <p class="text-xs text-gray-400 leading-relaxed">
-                            Export historic balances, filter transaction logs, and generate PDF/CSV reports anytime you need.
+                            {% trans "Export historic balances, filter transaction logs, and generate PDF/CSV reports anytime you need." %}
                         </p>
                     </div>
                 </div>
@@ -193,9 +193,9 @@
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-lg font-bold text-white">Inter-Account Transfers</h3>
+                        <h3 class="text-lg font-bold text-white">{% trans "Inter-Account Transfers" %}</h3>
                         <p class="text-xs text-gray-400 leading-relaxed">
-                            Seamlessly transfer funds between different accounts with automatic exchange rate fee deductions.
+                            {% trans "Seamlessly transfer funds between different accounts with automatic exchange rate fee deductions." %}
                         </p>
                     </div>
                 </div>

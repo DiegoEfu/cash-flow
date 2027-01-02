@@ -1,13 +1,13 @@
-{% load widget_tweaks %}
+{% load widget_tweaks i18n %}
 
 <div class="max-w-2xl mx-auto space-y-6">
     <div class="flex items-center justify-between">
         <a href="{% url 'account_list' %}" class="btn btn-ghost btn-sm rounded-xl gap-2 text-gray-400 hover:text-white border border-white/10">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-            Go back
+            {% trans "Go back" %}
         </a>
         <h1 class="text-2xl font-bold text-white">
-            {% if edit %}Update Account {{form.instance.name}}{% else %}Create New Account{% endif %}
+            {% if edit %}{% trans "Update Account" %} {{form.instance.name}}{% else %}{% trans "Create New Account" %}{% endif %}
         </h1>
         <div></div>
     </div>
@@ -20,7 +20,7 @@
             <div role="alert" class="alert alert-error rounded-2xl shadow-lg border border-error/30 text-sm">
                 <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 <div>
-                    <h3 class="font-bold">Form Submission Error</h3>
+                    <h3 class="font-bold">{% trans "Form Submission Error" %}</h3>
                     {% for error in form.non_field_errors %}
                     <p class="text-xs">{{ error }}</p>
                     {% endfor %}
@@ -29,7 +29,7 @@
             {% endif %}
 
             <div class="form-control w-full">
-                <label for="id_currency" class="label text-sm font-semibold text-gray-300">Currency</label>
+                <label for="id_currency" class="label text-sm font-semibold text-gray-300">{% trans "Currency" %}</label>
                 {% render_field form.currency class+="select select-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" %}
                 {% if form.currency.errors %}
                 <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
@@ -40,8 +40,9 @@
             </div>
 
             <div class="form-control w-full">
-                <label for="id_name" class="label text-sm font-semibold text-gray-300">Account Name</label>
-                {% render_field form.name class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" placeholder="e.g. Main Savings, Checking Account" %}
+                <label for="id_name" class="label text-sm font-semibold text-gray-300">{% trans "Account Name" %}</label>
+                {% trans "e.g. Main Savings, Checking Account" as name_ph %}
+                {% render_field form.name class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" placeholder=name_ph %}
                 {% if form.name.errors %}
                 <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -51,8 +52,9 @@
             </div>
 
             <div class="form-control w-full">
-                <label for="id_description" class="label text-sm font-semibold text-gray-300">Description</label>
-                {% render_field form.description class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" placeholder="Short description of this account" %}
+                <label for="id_description" class="label text-sm font-semibold text-gray-300">{% trans "Description" %}</label>
+                {% trans "Short description of this account" as desc_ph %}
+                {% render_field form.description class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" placeholder=desc_ph %}
                 {% if form.description.errors %}
                 <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -63,9 +65,9 @@
 
             {% if not edit %}
             <div class="form-control w-full">
-                <label for="id_current_balance" class="label text-sm font-semibold text-gray-300">Initial Balance</label>
+                <label for="id_current_balance" class="label text-sm font-semibold text-gray-300">{% trans "Initial Balance" %}</label>
                 {% render_field form.current_balance class+="input input-bordered w-full rounded-xl bg-base-100/50 focus:border-primary" minimum="0" placeholder="0.00" %}  
-                <span class="text-xs text-gray-400 mt-1">Your account will start with this balance (0.00 if left empty).</span>
+                <span class="text-xs text-gray-400 mt-1">{% trans "Your account will start with this balance (0.00 if left empty)." %}</span>
                 {% if form.current_balance.errors %}
                 <label class="label text-xs text-error font-medium flex items-center gap-1 mt-1">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -77,7 +79,7 @@
             
             <div class="pt-4 flex justify-end">
                 <button type="submit" class="btn btn-primary rounded-xl px-8 shadow-lg shadow-primary/25 hover:shadow-primary/40 font-semibold">
-                    {% if edit %}Update{% else %}Create{% endif %} Account
+                    {% if edit %}{% trans "Update Account" %}{% else %}{% trans "Create Account" %}{% endif %}
                 </button>
             </div>
         </form>
